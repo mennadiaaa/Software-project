@@ -1,8 +1,7 @@
 <?php
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__ . '/session_user.php';
+$loggedInStaff = savoure_get_logged_in_user();
 
 $staff_accounts = [
     'nour'    => ['id' => 'nour',    'name' => 'Nour Khalil',   'role' => 'Floor Manager', 'avatar' => 'N', 'restaurant' => 'The Revolving Restaurant'],
@@ -33,26 +32,40 @@ if (!function_exists('savoure_normalize_staff_id')) {
     }
 }
 
-$staff_id = null;
-if (isset($_GET['staff'])) {
-    $staff_id = savoure_normalize_staff_id($_GET['staff'], $staff_accounts, $staff_aliases);
-}
-if (!$staff_id && isset($_GET['restaurant']) && is_string($_GET['restaurant'])) {
-    $staff_id = $restaurant_to_staff[$_GET['restaurant']] ?? null;
-}
-if (!$staff_id) {
-    foreach ([$_SESSION['staff_account'] ?? null, $_SESSION['staff_id'] ?? null, $_COOKIE['staff_account'] ?? null] as $candidate) {
-        $staff_id = savoure_normalize_staff_id($candidate, $staff_accounts, $staff_aliases);
-        if ($staff_id) break;
+if ($loggedInStaff && $loggedInStaff['role'] === 'staff') {
+    $staff_id = (string)$loggedInStaff['id'];
+    $assigned_restaurant = $loggedInStaff['restaurant_name'] ?: ($_SESSION['restaurant_name'] ?? 'The Revolving Restaurant');
+    $current_staff = [
+        'id'         => $staff_id,
+        'name'       => $loggedInStaff['name'],
+        'role'       => 'Floor Manager',
+        'avatar'     => $loggedInStaff['avatar'],
+        'email'      => $loggedInStaff['email'],
+        'restaurant' => $assigned_restaurant,
+    ];
+    $staff_param = '';
+} else {
+    $staff_id = null;
+    if (isset($_GET['staff'])) {
+        $staff_id = savoure_normalize_staff_id($_GET['staff'], $staff_accounts, $staff_aliases);
     }
+    if (!$staff_id && isset($_GET['restaurant']) && is_string($_GET['restaurant'])) {
+        $staff_id = $restaurant_to_staff[$_GET['restaurant']] ?? null;
+    }
+    if (!$staff_id) {
+        foreach ([$_SESSION['staff_account'] ?? null, $_SESSION['staff_id'] ?? null, $_COOKIE['staff_account'] ?? null] as $candidate) {
+            $staff_id = savoure_normalize_staff_id($candidate, $staff_accounts, $staff_aliases);
+            if ($staff_id) break;
+        }
+    }
+    if (!$staff_id) $staff_id = 'nour';
+
+    $_SESSION['staff_account'] = $staff_id;
+
+    $current_staff       = $staff_accounts[$staff_id];
+    $assigned_restaurant = $current_staff['restaurant'];
+    $staff_param         = '?staff=' . urlencode($staff_id);
 }
-if (!$staff_id) $staff_id = 'nour';
-
-$_SESSION['staff_account'] = $staff_id;
-
-$current_staff       = $staff_accounts[$staff_id];
-$assigned_restaurant = $current_staff['restaurant'];
-$staff_param         = '?staff=' . urlencode($staff_id);
 
 $SAVOURE_DATA = require __DIR__ . '/staff_data.php';
 

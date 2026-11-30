@@ -38,4 +38,8 @@ if ($stmt->rowCount() === 0) {
     exit;
 }
 
+// Reset AUTO_INCREMENT to MAX(id) + 1 so deleted trailing IDs are reused
+$maxId = (int)$pdo->query("SELECT COALESCE(MAX(id), 0) FROM users")->fetchColumn();
+$pdo->exec("ALTER TABLE users AUTO_INCREMENT = " . ($maxId + 1));
+
 echo json_encode(['success' => true]);

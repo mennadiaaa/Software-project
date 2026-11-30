@@ -18,6 +18,5 @@ session_destroy();
 
 echo json_encode(['success' => true]);
 
-// Redirect after sending JSON (client should follow redirect_url)
 header('Location: /Frontend/auth/login.php');
 exit;

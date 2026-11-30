@@ -1,6 +1,11 @@
 <?php
 require_once __DIR__ . '/../../includes/staff_context.php';
 
+if (!$loggedInStaff || $loggedInStaff['role'] !== 'staff') {
+    header('Location: ../auth/login.php');
+    exit;
+}
+
 $saved  = false;
 $errors = [];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -10,22 +15,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $pass  = $_POST['password']   ?? '';
     $pass2 = $_POST['password2']  ?? '';
 
-    if ($name === '')  $errors[] = 'Name is required.';
-    if ($email === '') $errors[] = 'Email is required.';
-    if ($pass !== '' && $pass !== $pass2) $errors[] = 'Passwords do not match.';
-
+    $errors = savoure_update_logged_in_profile((int)$loggedInStaff['id'], $name, $email, $pass, $pass2);
     if (empty($errors)) {
         $saved = true;
+        $loggedInStaff = savoure_get_logged_in_user();
+        $current_staff['name']   = $loggedInStaff['name'];
+        $current_staff['avatar'] = $loggedInStaff['avatar'];
+        $current_staff['email']  = $loggedInStaff['email'];
     }
 }
 
-$staff_details = [
-    'nour'    => ['email'=>'nour.khalil@savoure.com',    'phone'=>'+20 100 111 2233', 'hired'=>'March 2022',   'salary'=>'12,500 EGP/mo', 'shift'=>'Fri–Tue · 17:00–01:00', 'hours_week'=>40],
-    'tarek'   => ['email'=>'tarek.mansour@savoure.com',  'phone'=>'+20 101 444 5566', 'hired'=>'June 2021',    'salary'=>'12,500 EGP/mo', 'shift'=>'Sat–Wed · 16:00–00:00', 'hours_week'=>40],
-    'pierre'  => ['email'=>'pierre.dubois@savoure.com',  'phone'=>'+33 6 12 34 56 78','hired'=>'January 2023', 'salary'=>'14,000 EGP/mo', 'shift'=>'Thu–Mon · 18:00–02:00', 'hours_week'=>40],
-    'michael' => ['email'=>'michael.ross@savoure.com',   'phone'=>'+20 102 777 8899', 'hired'=>'August 2020',  'salary'=>'13,000 EGP/mo', 'shift'=>'Sun–Thu · 15:00–23:00', 'hours_week'=>40],
+$det = [
+    'email'      => $_POST['email'] ?? ($loggedInStaff['email'] ?? ''),
+    'phone'      => $_POST['phone'] ?? '',
+    'hired'      => !empty($loggedInStaff['created_at']) ? date('F Y', strtotime($loggedInStaff['created_at'])) : '—',
+    'salary'     => '12,500 EGP/mo',
+    'shift'      => 'Fri–Tue · 17:00–01:00',
+    'hours_week' => 40,
 ];
-$det = $staff_details[$staff_id];
 $page = basename($_SERVER['PHP_SELF']);
 ?>
 <!DOCTYPE html>

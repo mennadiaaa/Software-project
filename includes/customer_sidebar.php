@@ -1,38 +1,19 @@
 <?php 
-if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
-    session_start();
-}
+require_once __DIR__ . '/session_user.php';
 
-$customer_accounts = [
-    'sarah' => [
-        'id'         => 'sarah',
-        'name'       => 'Sarah Hassan',
-        'membership' => 'VIP Member',
-        'avatar'     => 'S',
-        'loyalty'    => '1,250 Pts',
-    ],
-    'youssef' => [
-        'id'         => 'youssef',
-        'name'       => 'Youssef Ali',
-        'membership' => 'Regular Member',
-        'avatar'     => 'Y',
-        'loyalty'    => '450 Pts',
-    ],
+$loggedInUser = savoure_get_logged_in_user();
+$customer_id = $loggedInUser ? (string)$loggedInUser['id'] : ($_SESSION['customer_account'] ?? 'guest');
+$current_customer = [
+    'id'         => $customer_id,
+    'name'       => $loggedInUser ? $loggedInUser['name'] : ($_SESSION['name'] ?? 'Guest'),
+    'membership' => 'Member',
+    'avatar'     => $loggedInUser ? $loggedInUser['avatar'] : 'G',
+    'loyalty'    => '0 Pts',
+    'email'      => $loggedInUser['email'] ?? '',
 ];
-
-if (isset($_GET['customer']) && isset($customer_accounts[$_GET['customer']])) {
-    $_SESSION['customer_account'] =$_GET['customer'];
-}
-
-$customer_id =$_GET['customer'] ?? $_SESSION['customer_account'] ?? $_COOKIE['customer_account'] ?? 'sarah';
-if (!isset($customer_accounts[$customer_id])) {$customer_id = 'sarah';
-}
-$_SESSION['customer_account'] =$customer_id;
-
-$current_customer = $customer_accounts[$customer_id];
 $page = basename($_SERVER['PHP_SELF']); 
-$category =$_GET['category'] ?? 'all';
-$customer_param = '?customer=' . urlencode($_GET['customer'] ?? $customer_id);
+$category = $_GET['category'] ?? 'all';
+$customer_param = '?customer=' . urlencode($customer_id);
 ?>
 <aside class="sidebar">
     <div class="brand">

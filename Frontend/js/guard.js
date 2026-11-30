@@ -1,4 +1,3 @@
-// Usage: <script>const REQUIRED_ROLE = 'admin';</script> then <script src="../js/guard.js"></script>
 (async function () {
   try {
     const res = await fetch('/Software-project/Backend/api/auth/session.php', {

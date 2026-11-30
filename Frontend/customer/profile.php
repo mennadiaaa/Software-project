@@ -1,26 +1,14 @@
 <?php
-if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
-    session_start();
+require_once __DIR__ . '/../../includes/session_user.php';
+
+$loggedInUser = savoure_get_logged_in_user();
+if (!$loggedInUser || $loggedInUser['role'] !== 'customer') {
+    header('Location: ../auth/login.php');
+    exit;
 }
 
-$customer_accounts = [
-    'sarah'   => ['id' => 'sarah',   'name' => 'Sarah Hassan', 'membership' => 'VIP Member',     'avatar' => 'S', 'loyalty' => '1,250 Pts'],
-    'youssef' => ['id' => 'youssef', 'name' => 'Youssef Ali',  'membership' => 'Regular Member', 'avatar' => 'Y', 'loyalty' => '450 Pts'],
-];
-if (isset($_GET['customer']) && isset($customer_accounts[$_GET['customer']])) {
-    $_SESSION['customer_account'] = $_GET['customer'];
-}
-$customer_id = $_GET['customer'] ?? $_SESSION['customer_account'] ?? $_COOKIE['customer_account'] ?? 'sarah';
-if (!isset($customer_accounts[$customer_id])) $customer_id = 'sarah';
-$_SESSION['customer_account'] = $customer_id;
-$current_customer = $customer_accounts[$customer_id];
-$customer_param   = '?customer=' . urlencode($customer_id);
-
-$form = [
-    'name'  => $current_customer['name'],
-    'email' => $customer_id === 'sarah' ? 'sarah.hassan@example.com' : 'youssef.ali@example.com',
-    'phone' => $customer_id === 'sarah' ? '+20 100 234 5678' : '+20 101 999 1234',
-];
+$customer_id    = (string)$loggedInUser['id'];
+$customer_param = '';
 
 $saved  = false;
 $errors = [];
@@ -31,17 +19,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $pass  = $_POST['password']   ?? '';
     $pass2 = $_POST['password2']  ?? '';
 
-    if ($name === '')  $errors[] = 'Name is required.';
-    if ($email === '') $errors[] = 'Email is required.';
-    if ($pass !== '' && $pass !== $pass2) $errors[] = 'Passwords do not match.';
-
+    $errors = savoure_update_logged_in_profile((int)$loggedInUser['id'], $name, $email, $pass, $pass2);
     if (empty($errors)) {
-        $form['name']  = $name;
-        $form['email'] = $email;
-        $form['phone'] = $phone;
         $saved = true;
+        $loggedInUser = savoure_get_logged_in_user();
     }
 }
+
+$current_customer = [
+    'id'         => $customer_id,
+    'name'       => $loggedInUser['name'],
+    'membership' => 'Member',
+    'avatar'     => $loggedInUser['avatar'],
+    'loyalty'    => '0 Pts',
+];
+
+$form = [
+    'name'  => $_POST['name']  ?? $loggedInUser['name'],
+    'email' => $_POST['email'] ?? $loggedInUser['email'],
+    'phone' => $_POST['phone'] ?? '',
+];
 ?>
 <!DOCTYPE html>
 <html lang="en">

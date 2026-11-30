@@ -1,31 +1,17 @@
 <?php 
-if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
-    session_start();
-}
+require_once __DIR__ . '/session_user.php';
 
-$admin_accounts = [
-    'admin' => [
-        'id'       => 'admin',
-        'name'     => 'System Admin',
-        'role'     => 'Super Administrator',
-        'avatar'   => 'A',
-        'email'    => 'admin@savoure.com',
-    ]
+$loggedInUser = savoure_get_logged_in_user();
+$admin_id = $loggedInUser ? (string)$loggedInUser['id'] : 'admin';
+$current_admin = [
+    'id'     => $admin_id,
+    'name'   => $loggedInUser ? $loggedInUser['name'] : ($_SESSION['name'] ?? 'Admin'),
+    'role'   => 'Administrator',
+    'avatar' => $loggedInUser ? $loggedInUser['avatar'] : 'A',
+    'email'  => $loggedInUser['email'] ?? '',
 ];
-
-if (isset($_GET['admin']) && isset($admin_accounts[$_GET['admin']])) {
-    $_SESSION['admin_account'] = $_GET['admin'];
-}
-
-$admin_id = $_GET['admin'] ?? $_SESSION['admin_account'] ?? $_COOKIE['admin_account'] ?? 'admin';
-if (!isset($admin_accounts[$admin_id])) {
-    $admin_id = 'admin';
-}
-$_SESSION['admin_account'] = $admin_id;
-
-$current_admin = $admin_accounts[$admin_id];
 $page = basename($_SERVER['PHP_SELF']); 
-$admin_param = '?admin=' . urlencode($admin_id);
+$admin_param = '';
 ?>
 <aside class="sidebar">
     <div class="brand">

@@ -1,6 +1,4 @@
-/**
- * Savouré Admin Analytics (Database-backed)
- */
+
 
 const COLORS = {
     navy: '#1b2a4a',

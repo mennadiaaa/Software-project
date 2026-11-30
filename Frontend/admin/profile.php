@@ -1,36 +1,14 @@
 <?php
-if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
-    session_start();
+require_once __DIR__ . '/../../includes/session_user.php';
+
+$loggedInUser = savoure_get_logged_in_user();
+if (!$loggedInUser || $loggedInUser['role'] !== 'admin') {
+    header('Location: ../auth/login.php');
+    exit;
 }
 
-$admin_accounts = [
-    'admin' => [
-        'id'       => 'admin',
-        'name'     => 'System Admin',
-        'role'     => 'Super Administrator',
-        'avatar'   => 'A',
-        'email'    => 'admin@savoure.com',
-    ]
-];
-
-if (isset($_GET['admin']) && isset($admin_accounts[$_GET['admin']])) {
-    $_SESSION['admin_account'] = $_GET['admin'];
-}
-
-$admin_id = $_GET['admin'] ?? $_SESSION['admin_account'] ?? $_COOKIE['admin_account'] ?? 'admin';
-if (!isset($admin_accounts[$admin_id])) {
-    $admin_id = 'admin';
-}
-$_SESSION['admin_account'] = $admin_id;
-
-$current_admin = $admin_accounts[$admin_id];
-$admin_param   = '?admin=' . urlencode($admin_id);
-
-$form = [
-    'name'  => $current_admin['name'],
-    'email' => $current_admin['email'],
-    'phone' => '+20 100 000 0000',
-];
+$admin_id    = (string)$loggedInUser['id'];
+$admin_param = '';
 
 $saved  = false;
 $errors = [];
@@ -41,17 +19,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $pass  = $_POST['password']   ?? '';
     $pass2 = $_POST['password2']  ?? '';
 
-    if ($name === '')  $errors[] = 'Name is required.';
-    if ($email === '') $errors[] = 'Email is required.';
-    if ($pass !== '' && $pass !== $pass2) $errors[] = 'Passwords do not match.';
-
+    $errors = savoure_update_logged_in_profile((int)$loggedInUser['id'], $name, $email, $pass, $pass2);
     if (empty($errors)) {
-        $form['name']  = $name;
-        $form['email'] = $email;
-        $form['phone'] = $phone;
         $saved = true;
+        $loggedInUser = savoure_get_logged_in_user();
     }
 }
+
+$current_admin = [
+    'id'     => $admin_id,
+    'name'   => $loggedInUser['name'],
+    'role'   => 'Administrator',
+    'avatar' => $loggedInUser['avatar'],
+    'email'  => $loggedInUser['email'],
+];
+
+$form = [
+    'name'  => $_POST['name']  ?? $loggedInUser['name'],
+    'email' => $_POST['email'] ?? $loggedInUser['email'],
+    'phone' => $_POST['phone'] ?? '',
+];
 ?>
 <!DOCTYPE html>
 <html lang="en">

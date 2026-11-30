@@ -30,14 +30,12 @@ if (!$restaurantId || !$date || !$startHour || !$endHour || !$guests) {
     exit;
 }
 
-// Validate date format
 if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
     http_response_code(400);
     echo json_encode(['error' => 'Invalid date format']);
     exit;
 }
 
-// Generate unique ref_code: RSV- + 6 random alphanumeric chars
 function generateRefCode(): string {
     $chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     $out = '';
@@ -49,7 +47,6 @@ function generateRefCode(): string {
 
 $pdo = getDB();
 
-// Ensure uniqueness
 do {
     $refCode = generateRefCode();
     $chk = $pdo->prepare("SELECT id FROM reservations WHERE ref_code = ?");
