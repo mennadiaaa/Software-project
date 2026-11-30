@@ -1,11 +1,8 @@
 <?php
 ini_set('display_errors', 1);
 error_reporting(E_ALL);
-// Resolves WHICH staff member is logged in (accepts nour / staff_nour / staff_03 / ?restaurant=...)
-// and exposes $staff_id, $current_staff, $assigned_restaurant, $staff_param, $SAVOURE_DATA, $pending_orders_count, $open_requests_count
 require_once __DIR__ . '/../../includes/staff_context.php';
 
-// Everything on this page is rendered here in PHP (no dependency on an external JS file).
 $res_rows = $SAVOURE_DATA['reservations'][$assigned_restaurant] ?? [];
 $tbl_rows = $SAVOURE_DATA['tables'][$assigned_restaurant] ?? [];
 $tbl_count = ['free' => 0, 'reserved' => 0, 'occupied' => 0];
@@ -20,7 +17,6 @@ foreach ($tbl_rows as $t) { if (isset($tbl_count[$t[2]])) $tbl_count[$t[2]]++; }
     <link rel="stylesheet" href="../styles/staff.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     
-    <!-- Inject Staff Scope Context into Global Window -->
     <script>
         window.SAVOURE_STAFF_ID = <?= json_encode($staff_id) ?>;
         window.SAVOURE_STAFF_RESTAURANT = <?= json_encode($assigned_restaurant) ?>;
@@ -51,7 +47,6 @@ foreach ($tbl_rows as $t) { if (isset($tbl_count[$t[2]])) $tbl_count[$t[2]]++; }
 
         <main class="content">
 
-            <!-- Stats Bar -->
             <div class="stats">
                 <div class="stat-card">
                     <div class="stat-top">
@@ -92,7 +87,6 @@ foreach ($tbl_rows as $t) { if (isset($tbl_count[$t[2]])) $tbl_count[$t[2]]++; }
             </div>
 
             <div class="dash-grid">
-                <!-- Left Column: Today's Reservations -->
                 <div>
                     <div class="section-head">
                         <div>
@@ -132,7 +126,6 @@ foreach ($tbl_rows as $t) { if (isset($tbl_count[$t[2]])) $tbl_count[$t[2]]++; }
                     </div>
                 </div>
 
-                <!-- Right Column: Floor Plan & Quick Links -->
                 <div style="display:flex;flex-direction:column;gap:24px;">
                     <div>
                         <div class="section-head">
@@ -190,7 +183,6 @@ foreach ($tbl_rows as $t) { if (isset($tbl_count[$t[2]])) $tbl_count[$t[2]]++; }
     window.SAVOURE_STAFF_ID = <?= json_encode($staff_id) ?>;
     window.SAVOURE_STAFF_RESTAURANT = <?= json_encode($assigned_restaurant) ?>;
 
-    // Live clock
     (function tick() {
         const d = new Date(), p = n => String(n).padStart(2, '0');
         const c = document.getElementById('clk'), dt = document.getElementById('clk-date');
@@ -199,7 +191,6 @@ foreach ($tbl_rows as $t) { if (isset($tbl_count[$t[2]])) $tbl_count[$t[2]]++; }
         setTimeout(tick, 1000);
     })();
 
-    // Pending Orders = incoming orders + pending customer pre-orders for THIS restaurant
     function refreshOrderStat() {
         const el = document.getElementById('stat-orders');
         if (el && window.SavoureLive) el.textContent = window.SavoureLive.base.orders + window.SavoureLive.pendingPreorders();

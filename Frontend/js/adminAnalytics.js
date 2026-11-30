@@ -1,20 +1,6 @@
 /**
- * Savouré Admin Analytics
- * - Users by role: real data from localStorage 'savoure_users' (falls back to the default seed counts)
- * - Orders & revenue: generated sample data (stable per day, so it doesn't change on refresh)
+ * Savouré Admin Analytics (Database-backed)
  */
-
-const USERS_STORAGE_KEY = 'savoure_users';
-const RESTS_STORAGE_KEY = 'savoure_restaurants';
-
-const DEFAULT_RESTAURANT_NAMES = ['The Revolving Restaurant', 'Le Petite Chef', 'Mo Bistro'];
-
-// Sample "average spend per order" (EGP) and daily order volume per restaurant
-const RESTAURANT_PROFILES = {
-    'The Revolving Restaurant': { avgTicket: 1100, baseOrders: 38 },
-    'Le Petite Chef':           { avgTicket: 2800, baseOrders: 14 },
-    'Mo Bistro':                { avgTicket: 600,  baseOrders: 52 }
-};
 
 const COLORS = {
     navy: '#1b2a4a',
@@ -26,7 +12,6 @@ const COLORS = {
 };
 const REST_COLORS = [COLORS.navy, COLORS.gold, '#6b7fa8', '#c9a45c', '#3d5a80', '#8e6e30'];
 
-/* ---------- Helpers ---------- */
 function tickClock() {
     const clk = document.getElementById('clk');
     const clkDate = document.getElementById('clk-date');
@@ -37,91 +22,10 @@ function tickClock() {
     }
 }
 
-// Small deterministic random generator: same seed string -> same numbers
-function seededRandom(seedStr) {
-    let h = 1779033703 ^ seedStr.length;
-    for (let i = 0; i < seedStr.length; i++) {
-        h = Math.imul(h ^ seedStr.charCodeAt(i), 3432918353);
-        h = (h << 13) | (h >>> 19);
-    }
-    return function () {
-        h = Math.imul(h ^ (h >>> 16), 2246822507);
-        h = Math.imul(h ^ (h >>> 13), 3266489909);
-        h ^= h >>> 16;
-        return (h >>> 0) / 4294967296;
-    };
-}
-
-function readJSON(key) {
-    try {
-        const v = JSON.parse(localStorage.getItem(key) || 'null');
-        return Array.isArray(v) ? v : null;
-    } catch (e) { return null; }
-}
-
 function formatNumber(n) {
     return Math.round(n).toLocaleString('en-US');
 }
 
-/* ---------- Data ---------- */
-function getUserCounts() {
-    const stored = readJSON(USERS_STORAGE_KEY);
-    if (stored) {
-        return {
-            staff: stored.filter(u => u.role === 'staff').length,
-            customer: stored.filter(u => u.role === 'customer').length
-        };
-    }
-    // Same defaults as the admin user management page
-    return { staff: 5, customer: 4 };
-}
-
-function getRestaurantNames() {
-    const stored = readJSON(RESTS_STORAGE_KEY);
-    if (stored && stored.length) return stored.map(r => r.name);
-    return DEFAULT_RESTAURANT_NAMES;
-}
-
-function profileFor(name) {
-    if (RESTAURANT_PROFILES[name]) return RESTAURANT_PROFILES[name];
-    // Newly added restaurants get a stable sample profile derived from their name
-    const rnd = seededRandom('profile:' + name);
-    return { avgTicket: 500 + Math.round(rnd() * 1800), baseOrders: 12 + Math.round(rnd() * 40) };
-}
-
-// 30 days of sample orders, per restaurant. Weekends (Fri/Sat in Egypt) are busier.
-function buildSampleData() {
-    const names = getRestaurantNames();
-    const labels = [];
-    const dailyTotals = [];
-    const perRestOrders = {};
-    names.forEach(n => perRestOrders[n] = 0);
-
-    const today = new Date();
-    for (let i = 29; i >= 0; i--) {
-        const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
-        const dayKey = d.toISOString().slice(0, 10);
-        const dow = d.getDay(); // 5 = Fri, 6 = Sat
-        const weekendBoost = (dow === 5 || dow === 6) ? 1.35 : (dow === 4 ? 1.12 : 1);
-
-        let dayTotal = 0;
-        names.forEach(name => {
-            const rnd = seededRandom(name + dayKey);
-            const base = profileFor(name).baseOrders;
-            const orders = Math.max(0, Math.round(base * weekendBoost * (0.8 + rnd() * 0.4)));
-            perRestOrders[name] += orders;
-            dayTotal += orders;
-        });
-
-        labels.push(d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
-        dailyTotals.push(dayTotal);
-    }
-
-    const revenue = names.map(name => perRestOrders[name] * profileFor(name).avgTicket);
-    return { names, labels, dailyTotals, revenue };
-}
-
-/* ---------- Charts ---------- */
 function baseScales(yTitle, yFormatter) {
     return {
         x: {
@@ -138,14 +42,14 @@ function baseScales(yTitle, yFormatter) {
     };
 }
 
-function renderOrdersChart(data) {
+function renderOrdersChart(labels, dailyTotals) {
     new Chart(document.getElementById('orders-chart'), {
         type: 'line',
         data: {
-            labels: data.labels,
+            labels: labels,
             datasets: [{
                 label: 'Orders',
-                data: data.dailyTotals,
+                data: dailyTotals,
                 borderColor: COLORS.navy,
                 backgroundColor: COLORS.goldSoft,
                 fill: true,
@@ -170,14 +74,14 @@ function renderOrdersChart(data) {
 }
 
 function renderUsersChart(counts) {
-    const total = counts.staff + counts.customer;
+    const total = (counts.staff || 0) + (counts.customer || 0);
 
     new Chart(document.getElementById('users-chart'), {
         type: 'doughnut',
         data: {
             labels: ['Staff', 'Customers'],
             datasets: [{
-                data: [counts.staff, counts.customer],
+                data: [counts.staff || 0, counts.customer || 0],
                 backgroundColor: [COLORS.navy, COLORS.gold],
                 borderColor: '#ffffff',
                 borderWidth: 3,
@@ -205,20 +109,20 @@ function renderUsersChart(counts) {
     const summary = document.getElementById('role-summary');
     if (summary) {
         summary.innerHTML =
-            `<span><i class="role-dot" style="background:${COLORS.navy}"></i>Staff: <strong>${counts.staff}</strong></span>` +
-            `<span><i class="role-dot" style="background:${COLORS.gold}"></i>Customers: <strong>${counts.customer}</strong></span>`;
+            `<span><i class="role-dot" style="background:${COLORS.navy}"></i>Staff: <strong>${counts.staff || 0}</strong></span>` +
+            `<span><i class="role-dot" style="background:${COLORS.gold}"></i>Customers: <strong>${counts.customer || 0}</strong></span>`;
     }
 }
 
-function renderRevenueChart(data) {
+function renderRevenueChart(names, revenue) {
     new Chart(document.getElementById('revenue-chart'), {
         type: 'bar',
         data: {
-            labels: data.names,
+            labels: names,
             datasets: [{
                 label: 'Revenue (EGP)',
-                data: data.revenue,
-                backgroundColor: data.names.map((_, i) => REST_COLORS[i % REST_COLORS.length]),
+                data: revenue,
+                backgroundColor: names.map((_, i) => REST_COLORS[i % REST_COLORS.length]),
                 borderRadius: 8,
                 maxBarThickness: 90
             }]
@@ -235,36 +139,47 @@ function renderRevenueChart(data) {
     });
 }
 
-/* ---------- Summary stats ---------- */
-function renderSummary(data, counts) {
-    const totalOrders = data.dailyTotals.reduce((a, b) => a + b, 0);
-    const totalRevenue = data.revenue.reduce((a, b) => a + b, 0);
-    const topIndex = data.revenue.indexOf(Math.max.apply(null, data.revenue));
+function renderSummary(data) {
+    const counts = data.user_counts || { staff: 0, customer: 0 };
+    const dailyTotals = data.orders_30days || [];
+    const revenue = data.revenue_data || [];
+    const names = data.restaurant_names || [];
+
+    const totalOrders = dailyTotals.reduce((a, b) => a + b, 0);
+    const totalRevenue = revenue.reduce((a, b) => a + b, 0);
+    const maxRev = revenue.length ? Math.max(...revenue) : 0;
+    const topIndex = maxRev > 0 ? revenue.indexOf(maxRev) : 0;
 
     const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-    set('an-active-users', counts.staff + counts.customer);
+    set('an-active-users', (counts.staff || 0) + (counts.customer || 0));
     set('an-total-orders', formatNumber(totalOrders));
     set('an-total-revenue', formatNumber(totalRevenue));
-    set('an-top-rest', data.names[topIndex] || '-');
+    set('an-top-rest', names[topIndex] || '-');
 }
 
-/* ---------- Init ---------- */
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
     setInterval(tickClock, 1000);
     tickClock();
 
     if (typeof Chart === 'undefined') {
-        console.error('Chart.js failed to load. Check your internet connection or the CDN link.');
+        console.error('Chart.js failed to load.');
         return;
     }
 
     Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
 
-    const counts = getUserCounts();
-    const data = buildSampleData();
+    try {
+        const res = await fetch('/Software-project/Backend/api/admin/analytics.php', {
+            credentials: 'same-origin'
+        });
+        if (!res.ok) throw new Error('Failed to load analytics');
+        const data = await res.json();
 
-    renderSummary(data, counts);
-    renderOrdersChart(data);
-    renderUsersChart(counts);
-    renderRevenueChart(data);
+        renderSummary(data);
+        renderOrdersChart(data.labels || [], data.orders_30days || []);
+        renderUsersChart(data.user_counts || { staff: 0, customer: 0 });
+        renderRevenueChart(data.restaurant_names || [], data.revenue_data || []);
+    } catch (e) {
+        console.error('Analytics load error:', e);
+    }
 });

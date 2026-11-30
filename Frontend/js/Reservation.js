@@ -1,17 +1,13 @@
-/* Savouré — customer reservation flow (front-end only)
-   Depends on users.js (global `users`) being loaded first. */
+/* Savouré — customer reservation flow (Database-backed) */
 (function () {
   'use strict';
 
-  /* ---------- Config ---------- */
-  var RESTAURANTS = [
-    { name: 'The Revolving Restaurant', icon: 'fa-solid fa-rotate', seating: false,
-      desc: 'Dine while the city turns slowly around you.' },
-    { name: 'Le Petite Chef', icon: 'fa-solid fa-utensils', seating: false,
-      desc: 'An intimate table with refined, chef-led plates.' },
-    { name: 'Mo Bistro', icon: 'fa-solid fa-wine-glass', seating: true,
-      desc: 'Relaxed bistro dining, indoors or out on the terrace.' }
-  ];
+  var RESTAURANTS = [];
+  var ICONS_BY_CAT = {
+    'International': 'fa-solid fa-rotate',
+    'French': 'fa-solid fa-utensils',
+    'Egyptian': 'fa-solid fa-wine-glass'
+  };
 
   // 2-hour slots starting at 1 PM (24h start/end)
   var SLOTS = [
@@ -24,17 +20,15 @@
                 'August', 'September', 'October', 'November', 'December'];
   var STEP_COUNT = 4;
 
-  /* ---------- State ---------- */
   var state = { step: 1, restaurant: null, date: null, slot: null, seating: null, guests: 2, notes: '' };
   var today = startOfDay(new Date());
   var view = { year: today.getFullYear(), month: today.getMonth() };
   var customer = null;
 
-  /* ---------- Helpers ---------- */
   function $(id) { return document.getElementById(id); }
   function startOfDay(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
   function sameDay(a, b) { return a && b && a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); }
-  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
   function hourLabel(h) {
     var suffix = h >= 12 ? 'PM' : 'AM';
@@ -45,9 +39,10 @@
   function dateLabel(d) {
     return d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   }
-
-  function readStore(key) {
-    try { return window.localStorage.getItem(key); } catch (e) { return null; }
+  function toISODate(d) {
+    return d.getFullYear() + '-' +
+           String(d.getMonth() + 1).padStart(2, '0') + '-' +
+           String(d.getDate()).padStart(2, '0');
   }
 
   function toast(msg, type) {
@@ -62,39 +57,49 @@
     }, 3200);
   }
 
-  /* ---------- Current customer (from users.js) ---------- */
-  function findCustomer(key) {
-    if (!key || typeof users === 'undefined') return null;
-    key = String(key).trim();
-    if (key.charAt(0) === '{') {            // stored as JSON object
-      try { var o = JSON.parse(key); key = o.id || o.email || ''; } catch (e) { return null; }
-    }
-    key = key.replace(/^"|"$/g, '').toLowerCase();
-    var list = users.customers || [];
-    for (var i = 0; i < list.length; i++) {
-      var c = list[i], id = c.id.toLowerCase();
-      if (id === key || id === 'cust_' + key || c.email.toLowerCase() === key ||
-          c.firstName.toLowerCase() === key) return c;
-    }
+  async function resolveCustomer() {
+    try {
+      var res = await fetch('/Software-project/Backend/api/auth/session.php', { credentials: 'same-origin' });
+      var data = await res.json();
+      if (data.authenticated) {
+        var parts = (data.name || '').split(' ');
+        return {
+          id: data.user_id,
+          firstName: parts[0] || data.name || 'Guest',
+          lastName: parts.slice(1).join(' '),
+          name: data.name
+        };
+      }
+    } catch (e) {}
     return null;
   }
 
-  function resolveCustomer() {
-    var params = new URLSearchParams(window.location.search);
-    var tries = [
-      params.get('customer'), window.SAVOURE_CUSTOMER,
-      readStore('savoure_customer'), readStore('savoure_user'), readStore('currentUser'), readStore('loggedInUser')
-    ];
-    for (var i = 0; i < tries.length; i++) {
-      var c = findCustomer(tries[i]);
-      if (c) return c;
+  async function loadRestaurants() {
+    try {
+      var res = await fetch('/Software-project/Backend/api/restaurants/index.php', { credentials: 'same-origin' });
+      var list = await res.json();
+      RESTAURANTS = list.map(function (r) {
+        return {
+          id: r.id,
+          name: r.name,
+          icon: ICONS_BY_CAT[r.category] || 'fa-solid fa-utensils',
+          seating: r.name === 'Mo Bistro' || r.category === 'Egyptian',
+          desc: r.description || r.cuisine
+        };
+      });
+    } catch (e) {
+      toast('Could not load restaurants.', 'error');
+      RESTAURANTS = [];
     }
-    return (typeof users !== 'undefined' && users.customers && users.customers[0]) || null; // dev fallback
   }
 
   /* ---------- Step 1 : restaurants ---------- */
   function renderRestaurants() {
     var grid = $('res-restaurants');
+    if (!RESTAURANTS.length) {
+      grid.innerHTML = '<p style="color:#888;">No restaurants available.</p>';
+      return;
+    }
     grid.innerHTML = RESTAURANTS.map(function (r, i) {
       return '<button type="button" class="res-card" data-i="' + i + '" aria-pressed="false">' +
         '<div class="res-cover"><i class="' + r.icon + '"></i><span class="res-tick"><i class="fa-solid fa-check"></i></span></div>' +
@@ -106,7 +111,7 @@
       var card = e.target.closest('.res-card');
       if (!card) return;
       var chosen = RESTAURANTS[+card.getAttribute('data-i')];
-      if (state.restaurant !== chosen) state.seating = null;   // seating only applies per restaurant
+      if (state.restaurant !== chosen) state.seating = null;
       state.restaurant = chosen;
       Array.prototype.forEach.call(grid.children, function (c) {
         var on = c === card;
@@ -221,13 +226,11 @@
 
   function renderReview() {
     var c = customer || {};
-    var name = ((c.firstName || '') + ' ' + (c.lastName || '')).trim();
-    var phone = c.phone || c.phoneNumber || c.mobile || '';
+    var name = c.name || ((c.firstName || '') + ' ' + (c.lastName || '')).trim();
 
     $('sum-person').innerHTML =
-      row('Name', name || 'Not available', !name) +
-      row('Email', c.email || 'Not available', !c.email) +
-      row('Phone', phone || 'Not provided', !phone);
+      row('Name', name || 'Guest', !name) +
+      row('Account', c.id ? 'Verified Member' : 'Guest', !c.id);
 
     var html = row('Restaurant', state.restaurant.name) +
                row('Date', dateLabel(state.date)) +
@@ -238,49 +241,49 @@
     $('sum-reservation').innerHTML = html;
   }
 
-  /* ---------- Thank you ---------- */
-  function makeRef() {
-    var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', out = '';
-    for (var i = 0; i < 6; i++) out += chars.charAt(Math.floor(Math.random() * chars.length));
-    return 'RSV-' + out;
-  }
+  async function confirmReservation() {
+    var btnNext = $('btn-next');
+    btnNext.disabled = true;
+    btnNext.textContent = 'Saving...';
 
- function saveLocally(ref) {
-  try {
-    var key = 'savoure_reservations';
-    var all = JSON.parse(window.localStorage.getItem(key) || '[]');
-    all.push({
-      ref: ref,
-      customerId: customer ? customer.id : null,
-      restaurant: state.restaurant.name,
-      date: dateLabel(state.date),
-      time: slotLabel(state.slot),
-      seating: state.restaurant.seating ? state.seating : null,
-      guests: state.guests,
-      notes: state.notes.trim(),
-      createdAt: new Date().toISOString(),
-      dateISO: state.date.getFullYear() + '-' +
-               String(state.date.getMonth() + 1).padStart(2, '0') + '-' +
-               String(state.date.getDate()).padStart(2, '0'),
-      startHour: state.slot.start,
-      endHour: state.slot.end
-    });
-    window.localStorage.setItem(key, JSON.stringify(all));
-  } catch (e) { /* storage unavailable — demo still works */ }
-}
+    try {
+      var res = await fetch('/Software-project/Backend/api/reservations/create.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          restaurant_id: state.restaurant.id,
+          date: toISODate(state.date),
+          start_hour: state.slot.start,
+          end_hour: state.slot.end,
+          guests: state.guests,
+          seating: state.restaurant.seating ? state.seating : null,
+          notes: state.notes.trim()
+        })
+      });
+      var data = await res.json();
 
-  function confirmReservation() {
-    var ref = makeRef();
-    saveLocally(ref);
-    $('thanks-name').textContent = customer ? customer.firstName : 'guest';
-    $('thanks-rest').textContent = state.restaurant.name;
-    $('thanks-when').textContent = dateLabel(state.date) + ', ' + slotLabel(state.slot);
-    $('thanks-ref').textContent = ref;
+      if (!res.ok || !data.success) {
+        toast(data.error || 'Could not confirm reservation. Please sign in first.', 'error');
+        btnNext.disabled = false;
+        btnNext.textContent = 'Confirm reservation';
+        return;
+      }
 
-    showPanel('done');
-    $('res-stepper').hidden = true;
-    $('res-nav').hidden = true;
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+      $('thanks-name').textContent = customer ? customer.firstName : 'guest';
+      $('thanks-rest').textContent = state.restaurant.name;
+      $('thanks-when').textContent = dateLabel(state.date) + ', ' + slotLabel(state.slot);
+      $('thanks-ref').textContent = data.ref_code;
+
+      showPanel('done');
+      $('res-stepper').hidden = true;
+      $('res-nav').hidden = true;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (e) {
+      toast('Network error while saving reservation.', 'error');
+    } finally {
+      btnNext.disabled = false;
+    }
   }
 
   function resetFlow() {
@@ -347,33 +350,33 @@
     $('btn-again').addEventListener('click', resetFlow);
   }
 
-  /* ---------- Preselect restaurant from ?restaurant=... ---------- */
-function preselectRestaurant() {
-  var wanted = new URLSearchParams(window.location.search).get('restaurant');
-  if (!wanted) return false;
-  wanted = wanted.trim().toLowerCase();
+  function preselectRestaurant() {
+    var wanted = new URLSearchParams(window.location.search).get('restaurant');
+    if (!wanted) return false;
+    wanted = wanted.trim().toLowerCase();
 
-  for (var i = 0; i < RESTAURANTS.length; i++) {
-    if (RESTAURANTS[i].name.toLowerCase() === wanted) {
-      state.restaurant = RESTAURANTS[i];
-      var card = $('res-restaurants').children[i];
-      card.classList.add('selected');
-      card.setAttribute('aria-pressed', 'true');
-      return true;
+    for (var i = 0; i < RESTAURANTS.length; i++) {
+      if (RESTAURANTS[i].name.toLowerCase() === wanted) {
+        state.restaurant = RESTAURANTS[i];
+        var card = $('res-restaurants').children[i];
+        if (card) {
+          card.classList.add('selected');
+          card.setAttribute('aria-pressed', 'true');
+        }
+        return true;
+      }
     }
+    return false;
   }
-  return false;
-}
 
-  /* ---------- Init ---------- */
-  /* ---------- Init ---------- */
-document.addEventListener('DOMContentLoaded', function () {
-  customer = resolveCustomer();
-  renderRestaurants();
-  bindCalendar();
-  bindDetails();
-  bindNav();
-  renderGuests();
-  goTo(preselectRestaurant() ? 2 : 1);
-});
+  document.addEventListener('DOMContentLoaded', async function () {
+    customer = await resolveCustomer();
+    await loadRestaurants();
+    renderRestaurants();
+    bindCalendar();
+    bindDetails();
+    bindNav();
+    renderGuests();
+    goTo(preselectRestaurant() ? 2 : 1);
+  });
 })();

@@ -1,29 +1,37 @@
-const SIGNUPS_KEY = 'savoure_signups';
-
-function loadSignups() {
-  try { return JSON.parse(localStorage.getItem(SIGNUPS_KEY)) || []; } catch (e) { return []; }
-}
-
-document.getElementById('signup-form').addEventListener('submit', (e) => {
+document.getElementById('signup-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const err = document.getElementById('signup-error');
+
+  const errorEl  = document.getElementById('signup-error');
+  errorEl.textContent = '';
+
   const firstName = document.getElementById('firstName').value.trim();
-  const lastName = document.getElementById('lastName').value.trim();
-  const email = document.getElementById('email').value.trim().toLowerCase();
-  const password = document.getElementById('password').value;
-  const confirm = document.getElementById('confirm').value;
+  const lastName  = document.getElementById('lastName').value.trim();
+  const email     = document.getElementById('email').value.trim();
+  const password  = document.getElementById('password').value;
+  const confirm   = document.getElementById('confirm').value;
 
-  if (password !== confirm) { err.textContent = 'Passwords do not match.'; return; }
+  if (password !== confirm) {
+    errorEl.textContent = 'Passwords do not match.';
+    return;
+  }
 
-  const signups = loadSignups();
-  const taken = [...users.staff, ...users.customers, ...users.admins, ...signups]
-    .some(u => u.email.toLowerCase() === email);
-  if (taken) { err.textContent = 'That email is already registered.'; return; }
+  try {
+    const res = await fetch('../../Backend/api/auth/signup.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ firstName, lastName, email, password }),
+    });
 
-  const id = 'cust_' + Date.now();
-  signups.push({ id, firstName, lastName, email, password, role: 'customer' });
-  localStorage.setItem(SIGNUPS_KEY, JSON.stringify(signups));
-  localStorage.setItem('savoure_current_user', JSON.stringify({ id, role: 'customer' }));
+    const data = await res.json();
 
-  location.href = '../customer/dashboard.php?customer=' + encodeURIComponent(id.replace('cust_', ''));
+    if (data.success) {
+      window.location.href = data.redirect_url;
+    } else {
+      errorEl.textContent = data.error || 'Sign-up failed. Please try again.';
+    }
+  } catch (err) {
+    errorEl.textContent = 'Network error. Please try again.';
+    console.error(err);
+  }
 });

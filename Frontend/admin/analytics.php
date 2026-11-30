@@ -45,7 +45,6 @@
 
         <main class="content">
 
-            <!-- Banner -->
             <div class="admin-banner">
                 <div class="admin-banner-info">
                     <div class="admin-banner-icon">
@@ -58,7 +57,6 @@
                 </div>
             </div>
 
-            <!-- Summary stats -->
             <div class="stats">
                 <div class="stat-card">
                     <div class="stat-top">
@@ -93,7 +91,6 @@
                 </div>
             </div>
 
-            <!-- Orders + Users by role -->
             <div class="section-head">
                 <div>
                     <span class="section-eye">Overview</span>
@@ -125,7 +122,6 @@
                 </div>
             </div>
 
-            <!-- Revenue -->
             <div class="chart-card full">
                 <div class="chart-head">
                     <div>

@@ -17,7 +17,6 @@
         .legend-item { display: flex; align-items: center; gap: 5px; font-size: .7rem; font-weight: 600; }
         .dot { width: 9px; height: 9px; border-radius: 50%; }
 
-        /* Recommendations Cards Styling */
         .recs-section { margin-top: 24px; }
         .recs-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; margin-top: 14px; }
         .rec-card { 
@@ -52,7 +51,6 @@
         <?php include '../../includes/headerCustomer.php'; ?>
 
         <main class="content" style="padding: 24px;">
-            <!-- Recommended Dishes Section -->
             <section class="recs-section">
                 <div class="section-head">
                     <div>
@@ -62,14 +60,12 @@
                 </div>
                 
                 <div class="recs-grid" id="recs-grid">
-                    <!-- Dynamic Recommendation Cards loaded via customer_dashboard.js -->
                 </div>
             </section>
         </main>
     </div>
 </div>
 
-<!-- Linked External JavaScript File -->
 <script>
     window.SAVOURE_CUSTOMER = <?= json_encode($customer_id) ?>;
 </script>

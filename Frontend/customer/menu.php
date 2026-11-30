@@ -17,7 +17,6 @@ $restaurant_name = $_GET['restaurant'] ?? 'The Revolving Restaurant';
     <link rel="stylesheet" href="../styles/customer.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <style>
-        /* ---------- Menu Page ---------- */
         .menu-hero {
             background: linear-gradient(135deg, var(--navy-dk), var(--navy));
             border-radius: 16px; padding: 32px 36px; color: var(--ivory);
@@ -58,7 +57,6 @@ $restaurant_name = $_GET['restaurant'] ?? 'The Revolving Restaurant';
         }
         .menu-item-add:hover { background: var(--gold-dk); transform: translateY(-1px); }
 
-        /* ---------- Cart Sidebar (sticky) ---------- */
         .cart-panel {
             position: sticky; top: 90px;
             background: #fff; border: 1px solid var(--cream); border-radius: 16px;
@@ -90,7 +88,6 @@ $restaurant_name = $_GET['restaurant'] ?? 'The Revolving Restaurant';
         .cart-total-lbl { font-size: .72rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--beige); }
         .cart-total-val { font-family: var(--serif); font-size: 1.4rem; font-weight: 700; color: var(--navy); }
 
-        /* Single pickup badge (replaces the tab row) */
         .pickup-mode-badge {
             display: flex; align-items: center; gap: 8px;
             padding: 10px 12px; margin-bottom: 12px;
@@ -121,7 +118,6 @@ $restaurant_name = $_GET['restaurant'] ?? 'The Revolving Restaurant';
 
         .cart-note { font-size: .66rem; color: var(--beige); text-align: center; margin-top: 8px; line-height: 1.4; }
 
-        /* Floating cart button for mobile when scrolled past the panel */
         .cart-fab {
             display: none; position: fixed; bottom: 24px; right: 24px; z-index: 400;
             width: 56px; height: 56px; border-radius: 50%;
@@ -160,10 +156,8 @@ $restaurant_name = $_GET['restaurant'] ?? 'The Revolving Restaurant';
 
             <div class="menu-layout">
                 <div id="menu-container">
-                    <!-- Sections rendered by customerMenu.js -->
                 </div>
 
-                <!-- Sticky Cart Panel -->
                 <aside class="cart-panel" id="cart-panel">
                     <div class="cart-head">
                         <div class="cart-head-title"><i class="fa-solid fa-bag-shopping" style="color:var(--gold);margin-right:6px;"></i> Your Pre-Order</div>
@@ -172,7 +166,6 @@ $restaurant_name = $_GET['restaurant'] ?? 'The Revolving Restaurant';
                     </div>
 
                     <div class="cart-body" id="cart-body">
-                        <!-- Rendered by customerMenu.js -->
                     </div>
 
                     <div class="cart-foot" id="cart-foot">
@@ -181,7 +174,6 @@ $restaurant_name = $_GET['restaurant'] ?? 'The Revolving Restaurant';
                             <span class="cart-total-val" id="cart-total">0 EGP</span>
                         </div>
 
-                        <!-- Pickup-only mode (dine-in will return with reservations later) -->
                         <div class="pickup-mode-badge">
                             <i class="fa-solid fa-bag-shopping"></i> Pickup Pre-Order
                         </div>
@@ -204,7 +196,6 @@ $restaurant_name = $_GET['restaurant'] ?? 'The Revolving Restaurant';
     </div>
 </div>
 
-<!-- Mobile floating cart button -->
 <button class="cart-fab" id="cart-fab" onclick="openMobileCart()">
     <i class="fa-solid fa-bag-shopping"></i>
     <span class="cart-fab-count" id="cart-fab-count">0</span>

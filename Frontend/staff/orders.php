@@ -1,6 +1,4 @@
 <?php
-// Resolves WHICH staff member is logged in (accepts nour / staff_nour / staff_03 / ?restaurant=...)
-// and exposes $staff_id, $current_staff, $assigned_restaurant, $staff_param, $SAVOURE_DATA, $pending_orders_count, $open_requests_count
 require_once __DIR__ . '/../../includes/staff_context.php';
 ?>
 
@@ -25,7 +23,6 @@ require_once __DIR__ . '/../../includes/staff_context.php';
         .empty-panel { padding: 40px; text-align: center; color: var(--beige); }
         .empty-panel i { font-size: 1.8rem; opacity: .4; display: block; margin-bottom: 10px; }
 
-        /* ---------- Pre-Order Panel (new) ---------- */
         .preorder-panel { grid-column: 1 / -1; margin-top: 8px; }
         .preorder-panel .card-head { background: linear-gradient(135deg, #A8843E, #C9A96E); }
         .preorder-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; padding: 20px; }
@@ -192,7 +189,6 @@ require_once __DIR__ . '/../../includes/staff_context.php';
                     </div>
                 </div>
 
-                <!-- ============ NEW: Customer Pre-Orders ============ -->
                 <div class="preorder-panel">
                     <div class="card">
                         <div class="card-head">
@@ -203,7 +199,6 @@ require_once __DIR__ . '/../../includes/staff_context.php';
                             <span class="card-count" id="pre-count">0</span>
                         </div>
                         <div class="preorder-grid" id="preorder-list">
-                            <!-- Rendered by staffPreorders.js -->
                         </div>
                     </div>
                 </div>

@@ -27,7 +27,6 @@
             <button type="submit" class="btn btn-primary">Login</button>
         </div>
     </form>
-    <script src="../../includes/users.js"></script>
     <script src="../js/login.js"></script>
 </body>
 </html>

@@ -19,7 +19,6 @@
 
         <main class="content">
 
-            <!-- Banner -->
             <div class="admin-banner">
                 <div class="admin-banner-info">
                     <div class="admin-banner-icon">
@@ -32,7 +31,6 @@
                 </div>
             </div>
 
-            <!-- Stats Overview -->
             <div class="stats">
                 <div class="stat-card">
                     <div class="stat-top">
@@ -67,7 +65,6 @@
                 </div>
             </div>
 
-            <!-- Quick Access Portals -->
             <div class="section-head">
                 <div>
                     <span class="section-eye">Administration</span>

@@ -24,7 +24,6 @@
                 </div>
             </div>
 
-            <!-- Progress -->
             <div class="stepper res-stepper" id="res-stepper">
                 <div class="step active" data-step="1"><div class="step-dot">1</div><span class="step-name">Restaurant</span></div>
                 <div class="step-line"></div>
@@ -35,13 +34,11 @@
                 <div class="step" data-step="4"><div class="step-dot">4</div><span class="step-name">Review</span></div>
             </div>
 
-            <!-- STEP 1 : restaurant -->
             <section class="res-panel" id="panel-1">
                 <h3 class="res-q">Where would you like to dine?</h3>
                 <div class="res-grid" id="res-restaurants"></div>
             </section>
 
-            <!-- STEP 2 : date + time -->
             <section class="res-panel" id="panel-2" hidden>
                 <div class="res-split">
                     <div class="res-box">
@@ -67,7 +64,6 @@
                 </div>
             </section>
 
-            <!-- STEP 3 : details -->
             <section class="res-panel" id="panel-3" hidden>
                 <div class="res-box" id="seating-box" hidden>
                     <h3 class="res-q">Would you like to sit indoor or outdoor?</h3>
@@ -98,7 +94,6 @@
                 </div>
             </section>
 
-            <!-- STEP 4 : review -->
             <section class="res-panel" id="panel-4" hidden>
                 <h3 class="res-q">Please review your reservation</h3>
                 <div class="res-split">
@@ -113,7 +108,6 @@
                 </div>
             </section>
 
-            <!-- THANK YOU -->
             <section class="res-panel res-thanks" id="panel-done" hidden>
                 <div class="thanks-icon"><i class="fa-solid fa-check"></i></div>
                 <h3 class="thanks-title">Thank you, <span id="thanks-name"></span>!</h3>
@@ -126,7 +120,6 @@
                 </div>
             </section>
 
-            <!-- Navigation -->
             <div class="res-nav" id="res-nav">
                 <button type="button" class="btn btn-ghost" id="btn-back" hidden><i class="fa-solid fa-arrow-left"></i> Back</button>
                 <button type="button" class="btn btn-primary" id="btn-next">Continue</button>
@@ -136,7 +129,6 @@
 </div>
 
 <div class="toast-zone" id="toast-zone"></div>
-<script src="../../includes/users.js"></script>
 <script src="../js/reservation.js"></script>
 </body>
 </html>

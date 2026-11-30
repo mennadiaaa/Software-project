@@ -19,7 +19,6 @@
 
         <main class="content">
 
-            <!-- Banner -->
             <div class="admin-banner">
                 <div class="admin-banner-info">
                     <div class="admin-banner-icon">
@@ -32,7 +31,6 @@
                 </div>
             </div>
 
-            <!-- Stats Bar -->
             <div class="stats">
                 <div class="stat-card">
                     <div class="stat-top">
@@ -59,7 +57,6 @@
                 </div>
             </div>
 
-            <!-- Action Toolbar -->
             <div class="toolbar">
                 <div class="toolbar-left">
                     <div class="filters">
@@ -81,12 +78,9 @@
                 </div>
             </div>
 
-            <!-- Restaurant Cards Grid -->
             <div class="admin-rest-grid" id="restaurants-grid">
-                <!-- Rendered dynamically by adminRestaurants.js -->
             </div>
 
-            <!-- Empty State -->
             <div class="empty-state" id="restaurants-empty-state">
                 <div class="empty-state-icon"><i class="fa-solid fa-utensils"></i></div>
                 <h3 class="empty-state-title">No Restaurants Found</h3>
@@ -100,7 +94,6 @@
     </div>
 </div>
 
-<!-- Add Restaurant Modal -->
 <div class="modal-backdrop" id="add-restaurant-modal">
     <div class="modal">
         <div class="modal-head">
@@ -163,7 +156,6 @@
     </div>
 </div>
 
-<!-- Toast Notifications Zone -->
 <div class="toast-zone"></div>
 
 <script src="../js/adminRestaurants.js"></script>

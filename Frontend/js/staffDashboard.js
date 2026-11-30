@@ -1,101 +1,45 @@
 /**
- * Savouré Staff Dashboard - Self-Contained Controller
+ * Savouré Staff Dashboard - Database-backed Controller
  */
-
-// Per-Restaurant Default Reservations Data
-const DASHBOARD_RESERVATIONS = {
-    'The Revolving Restaurant': [
-        ['18:30', 'Hassan, Ahmed', 2, 'T-02', 'confirmed'],
-        ['19:00', 'El-Sayed, Fatima', 2, 'T-06', 'confirmed'],
-        ['19:30', 'Mansour, Omar', 4, 'T-10', 'confirmed'],
-        ['20:00', 'Karim, Leila', 3, 'T-04', 'pending'],
-        ['20:30', 'Ibrahim, Khaled', 6, 'T-07', 'confirmed'],
-        ['21:00', 'Naguib, Sara', 2, 'T-01', 'confirmed']
-    ],
-    'Le Petite Chef': [
-        ['18:00', 'El-Masry, Mostafa', 2, 'T-01', 'confirmed'],
-        ['18:45', 'Ghanem, Nourhan', 4, 'T-03', 'confirmed'],
-        ['19:15', 'Farouk, Sherif', 2, 'T-05', 'pending'],
-        ['20:00', 'Khattab, Salma', 3, 'T-08', 'confirmed'],
-        ['20:30', 'El-Kady, Tamer', 5, 'T-09', 'confirmed'],
-        ['21:15', 'Radwan, Dina', 2, 'T-02', 'confirmed']
-    ],
-    'Mo Bistro': [
-        ['17:30', 'Ali, Youssef', 2, 'T-01', 'confirmed'],
-        ['18:15', 'Soliman, Mariam', 4, 'T-04', 'confirmed'],
-        ['19:00', 'Hamed, Ziad', 3, 'T-03', 'pending'],
-        ['20:15', 'Abdellatif, Reem', 5, 'T-08', 'confirmed'],
-        ['21:00', 'Fawzy, Karim', 2, 'T-02', 'confirmed']
-    ]
-};
-
-// Per-Restaurant Default Floor Plans
-const DASHBOARD_TABLES = {
-    'The Revolving Restaurant': [
-        { num: 1, seats: 2, status: 'free' },
-        { num: 2, seats: 4, status: 'reserved' },
-        { num: 3, seats: 2, status: 'occupied' },
-        { num: 4, seats: 6, status: 'free' },
-        { num: 5, seats: 4, status: 'occupied' },
-        { num: 6, seats: 2, status: 'reserved' },
-        { num: 7, seats: 8, status: 'free' },
-        { num: 8, seats: 4, status: 'occupied' },
-        { num: 9, seats: 2, status: 'free' },
-        { num: 10, seats: 4, status: 'reserved' },
-        { num: 11, seats: 6, status: 'occupied' },
-        { num: 12, seats: 2, status: 'free' }
-    ],
-    'Le Petite Chef': [
-        { num: 1, seats: 2, status: 'reserved' },
-        { num: 2, seats: 4, status: 'free' },
-        { num: 3, seats: 2, status: 'occupied' },
-        { num: 4, seats: 6, status: 'free' },
-        { num: 5, seats: 4, status: 'reserved' },
-        { num: 6, seats: 2, status: 'occupied' },
-        { num: 7, seats: 8, status: 'free' },
-        { num: 8, seats: 4, status: 'occupied' },
-        { num: 9, seats: 2, status: 'free' },
-        { num: 10, seats: 4, status: 'reserved' },
-        { num: 11, seats: 6, status: 'occupied' },
-        { num: 12, seats: 2, status: 'free' }
-    ],
-    'Mo Bistro': [
-        { num: 1, seats: 2, status: 'occupied' },
-        { num: 2, seats: 4, status: 'reserved' },
-        { num: 3, seats: 2, status: 'occupied' },
-        { num: 4, seats: 6, status: 'occupied' },
-        { num: 5, seats: 4, status: 'free' },
-        { num: 6, seats: 2, status: 'free' },
-        { num: 7, seats: 8, status: 'free' },
-        { num: 8, seats: 4, status: 'reserved' },
-        { num: 9, seats: 2, status: 'free' },
-        { num: 10, seats: 4, status: 'free' },
-        { num: 11, seats: 6, status: 'free' },
-        { num: 12, seats: 2, status: 'free' }
-    ]
-};
 
 function capitalize(str) {
     return str ? str.charAt(0).toUpperCase() + str.slice(1) : '';
 }
 
-function renderDashboard() {
-    // Read the active restaurant set by PHP, fallback to Revolving Restaurant
-    const activeRest = window.SAVOURE_STAFF_RESTAURANT || 'The Revolving Restaurant';
-    const staffId = window.SAVOURE_STAFF_ID || 'nour';
+function formatHour(h) {
+    h = Number(h) || 0;
+    const p = n => String(n).padStart(2, '0');
+    return `${p(h)}:00`;
+}
 
-    // Extract restaurant specific data directly
-    // Prefer live data injected by dashboard.php (same source as the other staff pages);
-    // fall back to the built-in demo data only if it is missing.
-    const injected = window.SAVOURE_DASHBOARD || {};
-    const currentReservations = injected.reservations || DASHBOARD_RESERVATIONS[activeRest] || DASHBOARD_RESERVATIONS['The Revolving Restaurant'];
-    const currentTables = injected.tables || DASHBOARD_TABLES[activeRest] || DASHBOARD_TABLES['The Revolving Restaurant'];
+async function renderDashboard() {
+    const staffId = window.SAVOURE_STAFF_ID || '';
+    let data = { reservations: [], tables: [], stats: {} };
+
+    try {
+        const res = await fetch('/Software-project/Backend/api/staff/dashboard.php', {
+            credentials: 'same-origin'
+        });
+        if (res.ok) {
+            data = await res.json();
+        }
+    } catch (e) {
+        console.error('Failed to load staff dashboard data:', e);
+    }
+
+    const currentReservations = data.reservations || [];
+    const currentTables = data.tables || [];
 
     // 1. Render Reservations Table
     const tbody = document.getElementById('reservations-tbody');
     if (tbody) {
         tbody.innerHTML = '';
-        currentReservations.forEach(([time, guest, party, table, status]) => {
+        currentReservations.forEach(r => {
+            const time = formatHour(r.start_hour);
+            const guest = r.guest_name || r.ref_code || 'Guest';
+            const party = r.guests || 1;
+            const table = r.seating || 'TBD';
+            const status = r.status === 'upcoming' ? 'confirmed' : (r.status || 'pending');
             const tr = document.createElement('tr');
             tr.innerHTML = `
                 <td class="td-mono">${time}</td>
@@ -120,11 +64,12 @@ function renderDashboard() {
             else if (tbl.status === 'reserved') reservedCount++;
             else if (tbl.status === 'occupied') occupiedCount++;
 
+            const num = tbl.table_number ?? tbl.num;
             const card = document.createElement('div');
             card.className = `table-card ${tbl.status}`;
-            card.title = `Table ${tbl.num} · ${capitalize(tbl.status)}`;
+            card.title = `Table ${num} · ${capitalize(tbl.status)}`;
             card.innerHTML = `
-                <div class="tc-num">${tbl.num}</div>
+                <div class="tc-num">${num}</div>
                 <div class="tc-seats">${tbl.seats} seats</div>
             `;
             floorGrid.appendChild(card);
@@ -137,8 +82,8 @@ function renderDashboard() {
     const requestsStatEl = document.getElementById('stat-requests');
 
     if (resStatEl) resStatEl.textContent = currentReservations.length;
-    if (ordersStatEl) ordersStatEl.textContent = injected.pendingOrders != null ? injected.pendingOrders : 0;
-    if (requestsStatEl) requestsStatEl.textContent = injected.openRequests != null ? injected.openRequests : 0;
+    if (ordersStatEl) ordersStatEl.textContent = data.stats?.pending ?? 0;
+    if (requestsStatEl) requestsStatEl.textContent = 0;
     const totalEl = document.getElementById('stat-total-tables');
     if (totalEl) totalEl.textContent = currentTables.length;
 
@@ -155,7 +100,6 @@ function tick() {
     if (clkEl) clkEl.textContent = `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
     if (dateEl) dateEl.textContent = d.toLocaleDateString('en-EG', { weekday: 'short', month: 'short', day: 'numeric' });
 }
-
 
 document.addEventListener('DOMContentLoaded', () => {
     renderDashboard();

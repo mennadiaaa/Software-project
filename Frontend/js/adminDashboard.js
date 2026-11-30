@@ -1,4 +1,3 @@
-
 function tickClock() {
     const clk = document.getElementById('clk');
     const clkDate = document.getElementById('clk-date');
@@ -9,36 +8,24 @@ function tickClock() {
     }
 }
 
-function loadDashboardMetrics() {
-    const usersRaw = localStorage.getItem('savoure_users');
-    const restsRaw = localStorage.getItem('savoure_restaurants');
+async function loadDashboardMetrics() {
+    try {
+        const res = await fetch('/Software-project/Backend/api/admin/stats.php', {
+            credentials: 'same-origin'
+        });
+        if (!res.ok) return;
+        const data = await res.json();
 
-    let userCount = 11;
-    let staffCount = 5;
-    let restCount = 3;
+        const totalUsersEl = document.getElementById('dash-total-users');
+        const staffCountEl = document.getElementById('dash-staff-count');
+        const restCountEl  = document.getElementById('dash-total-rests');
 
-    if (usersRaw) {
-        try {
-            const users = JSON.parse(usersRaw);
-            userCount = users.length;
-            staffCount = users.filter(u => u.role === 'staff').length;
-        } catch (e) {}
+        if (totalUsersEl) totalUsersEl.textContent = data.total_users ?? 0;
+        if (staffCountEl) staffCountEl.textContent = data.staff_count ?? 0;
+        if (restCountEl)  restCountEl.textContent  = data.total_restaurants ?? 0;
+    } catch (e) {
+        console.error('Failed to load dashboard metrics', e);
     }
-
-    if (restsRaw) {
-        try {
-            const rests = JSON.parse(restsRaw);
-            restCount = rests.length;
-        } catch (e) {}
-    }
-
-    const totalUsersEl = document.getElementById('dash-total-users');
-    const staffCountEl = document.getElementById('dash-staff-count');
-    const restCountEl = document.getElementById('dash-total-rests');
-
-    if (totalUsersEl) totalUsersEl.textContent = userCount;
-    if (staffCountEl) staffCountEl.textContent = staffCount;
-    if (restCountEl) restCountEl.textContent = restCount;
 }
 
 document.addEventListener('DOMContentLoaded', () => {

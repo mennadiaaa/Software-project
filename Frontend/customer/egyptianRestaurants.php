@@ -76,7 +76,6 @@
                 </div>
                 
                 <div class="rest-grid" id="restaurants-grid" data-category="Egyptian">
-                    <!-- Cards filtered and rendered by customerDashboard.js -->
                 </div>
             </section>
         </main>

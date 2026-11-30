@@ -39,7 +39,6 @@
             <button type="submit" class="btn btn-primary">Sign up</button>
         </div>
     </form>
-    <script src="../../includes/users.js"></script>
     <script src="../js/signup.js"></script>
 </body>
 </html>

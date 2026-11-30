@@ -1,9 +1,5 @@
 <?php
-/**
 
- * Exposes: $staff_accounts, $staff_id, $current_staff, $assigned_restaurant, $staff_param,
- *          $SAVOURE_DATA, $pending_orders_count, $open_requests_count, $pending_reservations_count
- */
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -15,7 +11,6 @@ $staff_accounts = [
     'michael' => ['id' => 'michael', 'name' => 'Michael Ross',  'role' => 'Floor Manager', 'avatar' => 'M', 'restaurant' => 'Mo Bistro'],
 ];
 
-// users.js ids  ->  short ids
 $staff_aliases = [
     'staff_nour'  => 'nour',
     'staff_tarek' => 'tarek',
@@ -23,7 +18,6 @@ $staff_aliases = [
     'staff_03'    => 'michael',
 ];
 
-// ?restaurant=... fallback
 $restaurant_to_staff = [
     'The Revolving Restaurant' => 'nour',
     'Le Petite Chef'           => 'tarek',
@@ -39,7 +33,6 @@ if (!function_exists('savoure_normalize_staff_id')) {
     }
 }
 
-// Priority: URL ?staff  >  URL ?restaurant  >  session  >  cookie  >  default
 $staff_id = null;
 if (isset($_GET['staff'])) {
     $staff_id = savoure_normalize_staff_id($_GET['staff'], $staff_accounts, $staff_aliases);
@@ -61,7 +54,6 @@ $current_staff       = $staff_accounts[$staff_id];
 $assigned_restaurant = $current_staff['restaurant'];
 $staff_param         = '?staff=' . urlencode($staff_id);
 
-// Shared per-restaurant data (reservations, tables, requests, orders)
 $SAVOURE_DATA = require __DIR__ . '/staff_data.php';
 
 $pending_orders_count = count($SAVOURE_DATA['orders'][$assigned_restaurant]['incoming'] ?? []);

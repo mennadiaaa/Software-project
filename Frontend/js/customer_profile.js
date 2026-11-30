@@ -1,22 +1,24 @@
-(function () {
-  let current = null, signups = [];
-  try { current = JSON.parse(localStorage.getItem('savoure_current_user')); } catch (e) {}
-  try { signups = JSON.parse(localStorage.getItem('savoure_signups')) || []; } catch (e) {}
+(async function () {
+  try {
+    const res = await fetch('/Software-project/Backend/api/auth/session.php', {
+      credentials: 'same-origin'
+    });
+    const data = await res.json();
+    if (!data.authenticated || data.role !== 'customer' || !data.name) return;
 
-  if (!current || current.role !== 'customer') return;
-  const user = signups.find(u => u.id === current.id);
-  if (!user) return; // built-in accounts (Sarah, Youssef) keep the PHP version
+    const chip = document.querySelector('.customer-chip');
+    if (!chip) return;
 
-  const chip = document.querySelector('.customer-chip');
-  if (!chip) return;
+    const avatar = chip.querySelector('.avatar');
+    const nameEl = chip.querySelector('.staff-name');
+    const roleEl = chip.querySelector('.staff-role');
+    const ptsEl  = chip.querySelector('.staff-branch');
 
-  const avatar = chip.querySelector('.avatar');
-  const name = chip.querySelector('.staff-name');
-  const role = chip.querySelector('.staff-role');
-  const pts = chip.querySelector('.staff-branch');
-
-  if (avatar) avatar.textContent = user.firstName.charAt(0).toUpperCase();
-  if (name) name.textContent = user.firstName + ' ' + user.lastName;
-  if (role) role.textContent = 'New Member';
-  if (pts) pts.innerHTML = '<i class="fa-solid fa-gem"></i> 0 Pts';
+    if (avatar) avatar.textContent = data.name.charAt(0).toUpperCase();
+    if (nameEl) nameEl.textContent = data.name;
+    if (roleEl) roleEl.textContent = 'Member';
+    if (ptsEl && !ptsEl.innerHTML.trim()) ptsEl.innerHTML = '<i class="fa-solid fa-gem"></i> 0 Pts';
+  } catch (e) {
+    console.error('Could not load customer session', e);
+  }
 })();

@@ -108,7 +108,6 @@ $customer_param = '?customer=' . urlencode($_GET['customer'] ?? $customer_id);
 </aside>
 
 <style>
-/* ---- Dropdown Styles ---- */
 .nav-group {
     display: flex;
     flex-direction: column;
@@ -130,12 +129,10 @@ $customer_param = '?customer=' . urlencode($_GET['customer'] ?? $customer_id);
     transition: transform 0.2s ease;
 }
 
-/* Rotate chevron icon when open */
 .nav-group.open .chevron {
     transform: rotate(180deg);
 }
 
-/* Submenu collapse/expand behavior */
 .nav-submenu {
     display: none;
     flex-direction: column;
@@ -144,12 +141,10 @@ $customer_param = '?customer=' . urlencode($_GET['customer'] ?? $customer_id);
     gap: 2px;
 }
 
-/* Display submenu when active or open */
 .nav-group.open .nav-submenu {
     display: flex;
 }
 
-/* Sub-link item styling */
 .sub-link {
     display: block;
     padding: 8px 12px;
@@ -180,7 +175,6 @@ function toggleDropdown(button) {
     const navGroup = button.closest('.nav-group');
     navGroup.classList.toggle('open');
     
-    // Save state locally
     const isOpen = navGroup.classList.contains('open');
     localStorage.setItem('savoure_restaurants_dropdown_open', isOpen ? 'true' : 'false');
 }

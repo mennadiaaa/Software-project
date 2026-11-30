@@ -1,17 +1,14 @@
 <?php
-// All staff resolution lives in staff_context.php (shared by every page).
 require_once __DIR__ . '/staff_context.php';
 $page = basename($_SERVER['PHP_SELF']);
 ?>
 
 <style>
-/* Keep the footer visible: menu scrolls if the window is short */
 .sidebar nav { min-height: 0; overflow-y: auto; }
 .sidebar .nav-badge { margin-left: auto; }
 </style>
 
 <script>
-    // Sync PHP active restaurant to JS context
     window.SAVOURE_STAFF_RESTAURANT = <?= json_encode($assigned_restaurant) ?>;
     try { localStorage.setItem('savoure_active_restaurant', <?= json_encode($assigned_restaurant) ?>); } catch(e){}
 </script>
@@ -55,7 +52,6 @@ $page = basename($_SERVER['PHP_SELF']);
     </nav>
 
     <div class="sidebar-foot">
-        <!-- Staff Chip – click to visit profile -->
         <a href="profile.php<?= $staff_param ?>"
            class="staff-chip"
            title="View my profile"
@@ -77,7 +73,6 @@ $page = basename($_SERVER['PHP_SELF']);
 </aside>
 
 <script>
-// Live sidebar badges (shared by every staff page).
 (function () {
     const REST = <?= json_encode($assigned_restaurant) ?>;
     const BASE = <?= json_encode([

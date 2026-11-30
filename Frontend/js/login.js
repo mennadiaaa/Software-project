@@ -1,35 +1,28 @@
-const SIGNUPS_KEY = 'savoure_signups';
-
-// "users" comes from includes/users.js ({ staff, customers, admins })
-function getAllUsers() {
-  const fromFile = [...users.staff, ...users.customers, ...users.admins];
-
-  let fromSignups = [];
-  try {
-    fromSignups = (JSON.parse(localStorage.getItem(SIGNUPS_KEY)) || []).filter(u => u.password);
-  } catch (e) {}
-
-  return [...fromFile, ...fromSignups];
-}
-
-document.getElementById('login-form').addEventListener('submit', (e) => {
+document.getElementById('login-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const email = document.getElementById('email').value.trim().toLowerCase();
+
+  const email    = document.getElementById('email').value.trim();
   const password = document.getElementById('password').value;
+  const errorEl  = document.getElementById('login-error');
+  errorEl.textContent = '';
 
-  const user = getAllUsers().find(u => u.email.toLowerCase() === email && u.password === password);
-  if (!user) {
-    document.getElementById('login-error').textContent = 'Wrong email or password.';
-    return;
-  }
+  try {
+    const res = await fetch('../../Backend/api/auth/login.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ email, password }),
+    });
 
-  localStorage.setItem('savoure_current_user', JSON.stringify({ id: user.id, role: user.role }));
+    const data = await res.json();
 
-  if (user.role === 'admin') {
-    location.href = '../admin/dashboard.php';
-  } else if (user.role === 'staff') {
-    location.href = '../staff/dashboard.php?staff=' + encodeURIComponent(user.id);
-  } else {
-    location.href = '../customer/dashboard.php?customer=' + encodeURIComponent(user.id.replace('cust_', ''));
+    if (data.success) {
+      window.location.href = data.redirect_url;
+    } else {
+      errorEl.textContent = data.error || 'Invalid email or password.';
+    }
+  } catch (err) {
+    errorEl.textContent = 'Network error. Please try again.';
+    console.error(err);
   }
 });

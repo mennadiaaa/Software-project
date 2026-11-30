@@ -1,0 +1,54 @@
+<?php
+header('Content-Type: application/json');
+header('Access-Control-Allow-Origin: *');
+header('Access-Control-Allow-Methods: POST, OPTIONS');
+header('Access-Control-Allow-Headers: Content-Type');
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(200); exit; }
+
+session_start();
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
+    echo json_encode(['success' => false, 'error' => 'Method not allowed']);
+    exit;
+}
+
+// Admin only
+if (empty($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'error' => 'Forbidden: admin access required']);
+    exit;
+}
+
+$input = json_decode(file_get_contents('php://input'), true);
+
+$name        = trim($input['name']        ?? '');
+$cuisine     = trim($input['cuisine']     ?? '');
+$category    = trim($input['category']    ?? 'International');
+$address     = trim($input['address']     ?? '');
+$hours       = trim($input['hours']       ?? '');
+$description = trim($input['description'] ?? '');
+$image_url   = trim($input['image_url']   ?? '');
+
+if (!$name) {
+    http_response_code(400);
+    echo json_encode(['success' => false, 'error' => 'Restaurant name is required']);
+    exit;
+}
+
+$allowed_categories = ['Egyptian', 'French', 'International'];
+if (!in_array($category, $allowed_categories)) {
+    $category = 'International';
+}
+
+require_once '../../db/connection.php';
+$pdo = getDB();
+
+$stmt = $pdo->prepare(
+    'INSERT INTO restaurants (name, cuisine, category, address, hours, description, image_url)
+     VALUES (?, ?, ?, ?, ?, ?, ?)'
+);
+$stmt->execute([$name, $cuisine, $category, $address, $hours, $description, $image_url]);
+$newId = $pdo->lastInsertId();
+
+echo json_encode(['success' => true, 'id' => (int)$newId]);

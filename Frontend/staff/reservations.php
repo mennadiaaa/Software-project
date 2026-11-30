@@ -1,6 +1,4 @@
 <?php
-// Resolves WHICH staff member is logged in (accepts nour / staff_nour / staff_03 / ?restaurant=...)
-// and exposes $staff_id, $current_staff, $assigned_restaurant, $staff_param, $SAVOURE_DATA, $pending_orders_count, $open_requests_count
 require_once __DIR__ . '/../../includes/staff_context.php';
 ?>
 
@@ -64,7 +62,6 @@ require_once __DIR__ . '/../../includes/staff_context.php';
         <main class="content">
 
             <?php
-            // Mock reservations data per restaurant
             $all_reservations = $SAVOURE_DATA['reservations'];
 
             $data = $all_reservations[$assigned_restaurant] ?? $all_reservations['The Revolving Restaurant'];
@@ -76,7 +73,6 @@ require_once __DIR__ . '/../../includes/staff_context.php';
             }
             ?>
 
-            <!-- Banner -->
             <div class="res-banner">
                 <div class="banner-icon"><i class="fa-solid fa-calendar-star"></i></div>
                 <div>
@@ -90,7 +86,6 @@ require_once __DIR__ . '/../../includes/staff_context.php';
                 </div>
             </div>
 
-            <!-- Filters + search -->
             <div class="top-bar">
                 <div class="filters" style="margin-bottom:0;">
                     <button class="filter-btn active" data-f="all">All</button>
@@ -105,7 +100,6 @@ require_once __DIR__ . '/../../includes/staff_context.php';
                 </div>
             </div>
 
-            <!-- Table -->
             <div class="table-wrap">
                 <table class="data-table">
                     <thead>
@@ -175,7 +169,6 @@ require_once __DIR__ . '/../../includes/staff_context.php';
     setTimeout(tick, 1000);
 })();
 
-// Filter buttons
 document.querySelectorAll('.filter-btn').forEach(btn => {
     btn.addEventListener('click', function() {
         document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));

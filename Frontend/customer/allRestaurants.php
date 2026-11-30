@@ -7,7 +7,6 @@
     <link rel="stylesheet" href="../styles/customer.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <style>
-        /* Restaurant Cards Grid Styling */
         .restaurants-section { margin-top: 12px; }
         .rest-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; margin-top: 18px; }
         
@@ -77,14 +76,12 @@
                 </div>
                 
                 <div class="rest-grid" id="restaurants-grid">
-                    <!-- Cards are dynamically rendered by customerDashboard.js -->
                 </div>
             </section>
         </main>
     </div>
 </div>
 
-<!-- Linked External JavaScript File -->
 <script>
     window.SAVOURE_CUSTOMER = <?= json_encode($customer_id) ?>;
 </script>

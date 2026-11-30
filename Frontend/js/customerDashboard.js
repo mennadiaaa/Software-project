@@ -1,170 +1,61 @@
 /**
  * Savouré Customer Dashboard & Restaurant Portal Controller
+ * Data sourced from Backend API (no static arrays).
  */
 
-// Comprehensive Dish Pool derived from MENU_DATA
-const ALL_MENU_DISHES = [
-    // The Revolving Restaurant
-    {
-        restaurant: "The Revolving Restaurant",
-        dish: "Dry-Aged Rib Eye Steak",
-        description: "300g prime rib eye, truffle mashed potatoes, peppercorn jus.",
-        price: "1,650 EGP"
-    },
-    {
-        restaurant: "The Revolving Restaurant",
-        dish: "Pan-Seared Sea Bass",
-        description: "Sea bass fillet, lemon butter, sautéed spinach, crispy skin.",
-        price: "1,180 EGP"
-    },
-    {
-        restaurant: "The Revolving Restaurant",
-        dish: "Crab Bisque",
-        description: "Rich Egyptian crab bisque, cognac cream, crispy croutons.",
-        price: "620 EGP"
-    },
-    {
-        restaurant: "The Revolving Restaurant",
-        dish: "Grilled Shrimp & Coconut Sauce",
-        description: "Tiger prawns, coconut cream sauce, citrus zest.",
-        price: "780 EGP"
-    },
-    {
-        restaurant: "The Revolving Restaurant",
-        dish: "Duck Breast",
-        description: "Roasted duck breast, cherry reduction, seasonal vegetables.",
-        price: "1,380 EGP"
-    },
-    // Le Petite Chef
-    {
-        restaurant: "Le Petite Chef",
-        dish: "Classic Menu Experience",
-        description: "Buffalo Tomato Salad · Truffle Mushroom Ravioli · Beef Fillet & Vegetables · Japanese Mont Blanc",
-        price: "2,500 EGP"
-    },
-    {
-        restaurant: "Le Petite Chef",
-        dish: "Premium Menu Experience",
-        description: "Buffalo Tomato Salad · Truffle Mushroom Ravioli · Beef Fillet & Grilled Shrimp · Japanese Mont Blanc",
-        price: "3,500 EGP"
-    },
-    {
-        restaurant: "Le Petite Chef",
-        dish: "Vegetarian Menu Experience",
-        description: "Buffalo Tomato Salad · Truffle Mushroom Ravioli · Vegetable & Nut Wellington · Japanese Mont Blanc",
-        price: "2,500 EGP"
-    },
-    // Mo Bistro
-    {
-        restaurant: "Mo Bistro",
-        dish: "Lamb Shank",
-        description: "Slow-braised lamb shank, spiced brown rice, rich pan jus. (Guest favourite)",
-        price: "890 EGP"
-    },
-    {
-        restaurant: "Mo Bistro",
-        dish: "Mushroom Risotto",
-        description: "Creamy wild mushroom risotto, aged parmesan, truffle oil.",
-        price: "520 EGP"
-    },
-    {
-        restaurant: "Mo Bistro",
-        dish: "Steak Flank",
-        description: "Grilled flank steak, chimichurri, roasted potatoes.",
-        price: "780 EGP"
-    },
-    {
-        restaurant: "Mo Bistro",
-        dish: "Shrimp Cocktail",
-        description: "Chilled tiger prawns, Marie Rose sauce, lemon.",
-        price: "420 EGP"
-    },
-    {
-        restaurant: "Mo Bistro",
-        dish: "Chinese Beef Noodles",
-        description: "Wok-tossed beef noodles, soy, ginger, spring onion.",
-        price: "580 EGP"
-    }
-];
+// Flat array of all menu dishes fetched from API, used for recommendations
+let ALL_MENU_DISHES = [];
 
-// Restaurant Directory Data
-const RESTAURANTS = [
-    {
-        name: "The Revolving Restaurant",
-        cuisine: "International Fine Dining",
-        category: "International",
-        description: "Experience 360-degree panoramic skyline views paired with an exquisite fusion menu crafted by world-class chefs.",
-        image: "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=80",
-        hours: "12:00 PM - 12:00 AM",
-        rating: "4.9"
-    },
-    {
-        name: "Le Petite Chef",
-        cuisine: "French Contemporary",
-        category: "French",
-        description: "Immerse yourself in an intimate 3D theatrical dining spectacle bringing culinary storytelling directly to your plate.",
-        image: "https://images.unsplash.com/photo-1550966871-3ed3cdb5ed0c?auto=format&fit=crop&w=800&q=80",
-        hours: "05:00 PM - 11:00 PM",
-        rating: "4.8"
-    },
-    {
-        name: "Mo Bistro",
-        cuisine: "Egyptian & Mediterranean",
-        category: "Egyptian",
-        description: "A cozy chic bistro offering wood-fired delicacies, artisanal pastas, and handcrafted cocktails in a relaxed atmosphere.",
-        image: "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=80",
-        hours: "10:00 AM - 11:30 PM",
-        rating: "4.7"
-    }
-];
+// Restaurants fetched from API
+let RESTAURANTS = [];
 
-// Current customer ID — injected by each page via window.SAVOURE_CUSTOMER.
+// Current customer — resolved from session API
 function currentCustomerParam() {
-    return encodeURIComponent(window.SAVOURE_CUSTOMER || 'sarah');
+    return encodeURIComponent(window.SAVOURE_CUSTOMER || 'guest');
 }
 
-// Live Clock Handler
+/* ---------- Live Clock ---------- */
 function tick() {
-    const clk = document.getElementById('clk');
+    const clk     = document.getElementById('clk');
     const clkDate = document.getElementById('clk-date');
-    
     if (clk && clkDate) {
         const d = new Date(), p = n => String(n).padStart(2, '0');
-        clk.textContent = `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+        clk.textContent     = `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
         clkDate.textContent = d.toLocaleDateString('en-EG', { weekday: 'short', month: 'short', day: 'numeric' });
     }
 }
 
-/**
- * Computes 3 dishes based on the current 2-hour interval.
- */
+/* ---------- Rotation logic (unchanged) ---------- */
 function getRotatedRecommendations() {
-    const TWO_HOURS_MS = 1000 * 60 * 60 * 2; // 7,200,000 ms
+    if (ALL_MENU_DISHES.length === 0) return [];
+    const TWO_HOURS_MS  = 1000 * 60 * 60 * 2;
     const timeBlockIndex = Math.floor(Date.now() / TWO_HOURS_MS);
-
-    const numberOfRecs = 3;
+    const numberOfRecs   = 3;
     const selectedDishes = [];
-
     for (let i = 0; i < numberOfRecs; i++) {
         const index = (timeBlockIndex + i) % ALL_MENU_DISHES.length;
         selectedDishes.push(ALL_MENU_DISHES[index]);
     }
-
     return selectedDishes;
 }
 
-// Render Recommendation Cards (Dashboard View)
+/* ---------- Render Recommendations ---------- */
 function renderRecommendations() {
     const grid = document.getElementById('recs-grid');
     if (!grid) return;
 
     const currentRecs = getRotatedRecommendations();
-
     grid.innerHTML = '';
+
+    if (currentRecs.length === 0) {
+        grid.innerHTML = `<p style="color:#888;font-size:.9rem;">No recommendations available right now.</p>`;
+        return;
+    }
+
     currentRecs.forEach(rec => {
-        const card = document.createElement('div');
+        const card    = document.createElement('div');
         card.className = 'rec-card';
-        const menuUrl = `menu.php?restaurant=${encodeURIComponent(rec.restaurant)}&customer=${currentCustomerParam()}`;
+        const menuUrl  = `menu.php?restaurant=${encodeURIComponent(rec.restaurant)}&customer=${currentCustomerParam()}`;
         card.innerHTML = `
             <div>
                 <span class="rec-tag">${rec.restaurant}</span>
@@ -180,31 +71,32 @@ function renderRecommendations() {
     });
 }
 
-// Render Restaurant Cards with Category Filter Support
-function renderRestaurantCards() {
+/* ---------- Render Restaurant Cards ---------- */
+function renderRestaurantCards(restaurants) {
     const grid = document.getElementById('restaurants-grid');
     if (!grid) return;
 
     const filterCategory = grid.getAttribute('data-category');
-    
-    const listToRender = filterCategory 
-        ? RESTAURANTS.filter(r => r.category.toLowerCase() === filterCategory.toLowerCase())
-        : RESTAURANTS;
+    const listToRender   = filterCategory
+        ? restaurants.filter(r => r.category.toLowerCase() === filterCategory.toLowerCase())
+        : restaurants;
 
     grid.innerHTML = '';
 
     if (listToRender.length === 0) {
-        grid.innerHTML = `<p style="grid-column: 1/-1; color: #888; font-size: 0.9rem;">No restaurants available in this category.</p>`;
+        grid.innerHTML = `<p style="grid-column:1/-1;color:#888;font-size:.9rem;">No restaurants available in this category.</p>`;
         return;
     }
 
     listToRender.forEach(rest => {
-        const card = document.createElement('div');
-        card.className = 'rest-card';
-        const custParam = currentCustomerParam();
+        const card      = document.createElement('div');
+        card.className   = 'rest-card';
+        const custParam  = currentCustomerParam();
+        // Support both 'image' (legacy) and 'image_url' (API)
+        const imgSrc     = rest.image_url || rest.image || '';
         card.innerHTML = `
             <div class="rest-img-wrapper">
-                <img src="${rest.image}" alt="${rest.name}" class="rest-img">
+                <img src="${imgSrc}" alt="${rest.name}" class="rest-img">
                 <span class="rest-cuisine-badge">${rest.cuisine}</span>
             </div>
             <div class="rest-body">
@@ -225,7 +117,7 @@ function renderRestaurantCards() {
                     </div>
                     <div class="rest-footer">
                         <a href="menu.php?restaurant=${encodeURIComponent(rest.name)}&customer=${custParam}" class="btn-rest btn-rest-outline">View Menu</a>
-                       <a href="Reservation.php?restaurant=${encodeURIComponent(rest.name)}&customer=${custParam}" class="btn-rest btn-rest-primary">Reserve Table</a>
+                        <a href="Reservation.php?restaurant=${encodeURIComponent(rest.name)}&customer=${custParam}" class="btn-rest btn-rest-primary">Reserve Table</a>
                     </div>
                 </div>
             </div>
@@ -234,14 +126,78 @@ function renderRestaurantCards() {
     });
 }
 
-// Unified Initialization Event
-document.addEventListener('DOMContentLoaded', () => {
+/* ---------- Load restaurants from API ---------- */
+async function loadRestaurants() {
+    const grid = document.getElementById('restaurants-grid');
+    try {
+        const res  = await fetch('/Software-project/Backend/api/restaurants/index.php');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        RESTAURANTS = data;
+        renderRestaurantCards(RESTAURANTS);
+    } catch (err) {
+        console.error('Failed to load restaurants:', err);
+        if (grid) {
+            grid.innerHTML = `<p style="grid-column:1/-1;color:#c0392b;font-size:.9rem;">Could not load restaurants. Please try again later.</p>`;
+        }
+    }
+}
+
+/* ---------- Load menu dishes for recommendations ---------- */
+async function loadMenuDishes() {
+    try {
+        const [m1, m2, m3] = await Promise.all([
+            fetch('/Software-project/Backend/api/menu/get.php?restaurant_id=1').then(r => r.ok ? r.json() : null),
+            fetch('/Software-project/Backend/api/menu/get.php?restaurant_id=2').then(r => r.ok ? r.json() : null),
+            fetch('/Software-project/Backend/api/menu/get.php?restaurant_id=3').then(r => r.ok ? r.json() : null),
+        ]);
+
+        const flat = [];
+        [m1, m2, m3].forEach(menuData => {
+            if (!menuData || !menuData.sections) return;
+            menuData.sections.forEach(section => {
+                section.items.forEach(item => {
+                    flat.push({
+                        restaurant:  menuData.restaurant_name,
+                        dish:        item.name,
+                        description: item.description,
+                        price:       item.price.toLocaleString() + ' EGP',
+                    });
+                });
+            });
+        });
+
+        ALL_MENU_DISHES = flat;
+        renderRecommendations();
+    } catch (err) {
+        console.error('Failed to load menu dishes for recommendations:', err);
+        renderRecommendations(); // renders empty state gracefully
+    }
+}
+
+/* ---------- Load session customer ---------- */
+async function loadSession() {
+    try {
+        const res  = await fetch('/Software-project/Backend/api/auth/session.php');
+        const data = await res.json();
+        if (data && data.authenticated && data.name) {
+            window.SAVOURE_CUSTOMER = data.name;
+        }
+    } catch (err) {
+        // non-fatal
+    }
+}
+
+/* ---------- Unified Init ---------- */
+document.addEventListener('DOMContentLoaded', async () => {
     tick();
     setInterval(tick, 1000);
-    
-    renderRecommendations();
-    renderRestaurantCards();
 
-    // Check every 60 seconds to re-render if the 2-hour window shifted while open
+    await loadSession();
+
+    // Load restaurants and menu dishes in parallel
+    await Promise.all([loadRestaurants(), loadMenuDishes()]);
+
+    // Re-render recommendations when the 2-hour window shifts
     setInterval(renderRecommendations, 60000);
 });

@@ -1,178 +1,80 @@
-
-const INITIAL_USERS = [
-    {
-        id: "staff_nour",
-        firstName: "Nour",
-        lastName: "Khalil",
-        email: "nour.khalil@revolvingrestaurant.com",
-        role: "staff",
-        assignedRestaurant: "The Revolving Restaurant"
-    },
-    {
-        id: "staff_tarek",
-        firstName: "Tarek",
-        lastName: "Mansour",
-        email: "tarek.mansour@lepetitechef.com",
-        role: "staff",
-        assignedRestaurant: "Le Petite Chef"
-    },
-    {
-        id: "staff_01",
-        firstName: "Sarah",
-        lastName: "Jenkins",
-        email: "sarah.jenkins@revolvingrestaurant.com",
-        role: "staff",
-        assignedRestaurant: "The Revolving Restaurant"
-    },
-    {
-        id: "staff_02",
-        firstName: "Pierre",
-        lastName: "Dubois",
-        email: "pierre.dubois@lepetitechef.com",
-        role: "staff",
-        assignedRestaurant: "Le Petite Chef"
-    },
-    {
-        id: "staff_03",
-        firstName: "Michael",
-        lastName: "Ross",
-        email: "michael.ross@mobistro.com",
-        role: "staff",
-        assignedRestaurant: "Mo Bistro"
-    },
-    {
-        id: "cust_sarah",
-        firstName: "Sarah",
-        lastName: "Hassan",
-        email: "sarah.hassan@example.com",
-        role: "customer",
-        assignedRestaurant: ""
-    },
-    {
-        id: "cust_youssef",
-        firstName: "Youssef",
-        lastName: "Ali",
-        email: "youssef.ali@example.com",
-        role: "customer",
-        assignedRestaurant: ""
-    },
-    {
-        id: "cust_01",
-        firstName: "Alice",
-        lastName: "Johnson",
-        email: "alice.johnson@example.com",
-        role: "customer",
-        assignedRestaurant: ""
-    },
-    {
-        id: "cust_02",
-        firstName: "David",
-        lastName: "Smith",
-        email: "david.smith@example.com",
-        role: "customer",
-        assignedRestaurant: ""
-    },
-    {
-        id: "admin_system",
-        firstName: "System",
-        lastName: "Admin",
-        email: "admin@savoure.com",
-        role: "admin",
-        assignedRestaurant: ""
-    },
-    {
-        id: "admin_01",
-        firstName: "Alexander",
-        lastName: "Vance",
-        email: "alex.vance@admin.com",
-        role: "admin",
-        assignedRestaurant: ""
-    }
-];
-
-const DEFAULT_RESTAURANT_NAMES = [
-    "The Revolving Restaurant",
-    "Le Petite Chef",
-    "Mo Bistro"
-];
-
-const USERS_STORAGE_KEY = 'savoure_users';
-const RESTS_STORAGE_KEY = 'savoure_restaurants';
-
 let currentRoleFilter = 'all';
 let currentSearchQuery = '';
+let cachedRestaurants = [];
+let cachedUsers = [];
 
-function getStoredUsers() {
-    const raw = localStorage.getItem(USERS_STORAGE_KEY);
-    if (!raw) {
-        localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(INITIAL_USERS));
-        return INITIAL_USERS;
-    }
+async function loadRestaurantsList() {
     try {
-        const parsed = JSON.parse(raw);
-        const hasNour = parsed.some(u => u.firstName.toLowerCase() === 'nour');
-        const hasTarek = parsed.some(u => u.firstName.toLowerCase() === 'tarek');
-        if (!hasNour || !hasTarek) {
-            localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(INITIAL_USERS));
-            return INITIAL_USERS;
+        const res = await fetch('/Software-project/Backend/api/restaurants/index.php', {
+            credentials: 'same-origin'
+        });
+        if (res.ok) {
+            cachedRestaurants = await res.json();
         }
-        return parsed;
     } catch (e) {
-        return INITIAL_USERS;
+        console.error('Failed to load restaurants:', e);
     }
-}
-
-function saveUsers(users) {
-    localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
-}
-
-function getAvailableRestaurantNames() {
-    const raw = localStorage.getItem(RESTS_STORAGE_KEY);
-    if (raw) {
-        try {
-            const list = JSON.parse(raw);
-            if (Array.isArray(list) && list.length > 0) {
-                return list.map(r => r.name);
-            }
-        } catch (e) {}
-    }
-    return DEFAULT_RESTAURANT_NAMES;
 }
 
 function populateRestaurantDropdowns() {
     const select = document.getElementById('user-restaurant-select');
     if (!select) return;
 
-    const restaurants = getAvailableRestaurantNames();
     select.innerHTML = '<option value="">-- Choose Restaurant --</option>';
-    restaurants.forEach(name => {
+    cachedRestaurants.forEach(r => {
         const opt = document.createElement('option');
-        opt.value = name;
-        opt.textContent = name;
+        opt.value = r.id;
+        opt.textContent = r.name;
         select.appendChild(opt);
     });
 }
 
-function renderUsersTable() {
-    const users = getStoredUsers();
-    const availableRestaurants = getAvailableRestaurantNames();
+async function loadUsers() {
+    try {
+        const res = await fetch('/Software-project/Backend/api/users/index.php', {
+            credentials: 'same-origin'
+        });
+        if (!res.ok) throw new Error('Failed to load users');
+        cachedUsers = await res.json();
+        return cachedUsers;
+    } catch (e) {
+        console.error('Error loading users:', e);
+        showToast('Could not load users', 'error');
+        return [];
+    }
+}
+
+function updateUserStats(users) {
+    const totalEl    = document.getElementById('stat-total-users');
+    const staffEl    = document.getElementById('stat-staff-count');
+    const customerEl = document.getElementById('stat-customer-count');
+    const adminEl    = document.getElementById('stat-admin-count');
+
+    if (totalEl)    totalEl.textContent    = users.length;
+    if (staffEl)    staffEl.textContent    = users.filter(u => u.role === 'staff').length;
+    if (customerEl) customerEl.textContent = users.filter(u => u.role === 'customer').length;
+    if (adminEl)    adminEl.textContent    = users.filter(u => u.role === 'admin').length;
+}
+
+async function renderUsersTable(refetch = true) {
+    const users = refetch ? await loadUsers() : cachedUsers;
     const tbody = document.getElementById('users-tbody');
     const emptyState = document.getElementById('users-empty-state');
     const tableWrap = document.getElementById('users-table-wrap');
 
     if (!tbody) return;
 
+    updateUserStats(users);
+
     const filtered = users.filter(user => {
         const matchesRole = currentRoleFilter === 'all' || user.role === currentRoleFilter;
-        const fullName = `${user.firstName} ${user.lastName}`.toLowerCase();
-        const email = user.email.toLowerCase();
-        const rest = (user.assignedRestaurant || '').toLowerCase();
+        const fullName = `${user.first_name} ${user.last_name}`.toLowerCase();
         const q = currentSearchQuery.toLowerCase();
-        const matchesSearch = fullName.includes(q) || email.includes(q) || rest.includes(q);
+        const matchesSearch = fullName.includes(q) ||
+            (user.email && user.email.toLowerCase().includes(q)) ||
+            (user.assigned_restaurant && user.assigned_restaurant.toLowerCase().includes(q));
         return matchesRole && matchesSearch;
     });
-
-    updateSummaryStats(users);
 
     if (filtered.length === 0) {
         tbody.innerHTML = '';
@@ -183,140 +85,139 @@ function renderUsersTable() {
 
     if (tableWrap) tableWrap.style.display = 'block';
     if (emptyState) emptyState.style.display = 'none';
-
     tbody.innerHTML = '';
 
     filtered.forEach(user => {
-        const tr = document.createElement('tr');
+        const fullName = `${user.first_name} ${user.last_name}`;
+        const badgeClass = user.role === 'admin' ? 'badge-admin' : (user.role === 'staff' ? 'badge-staff' : 'badge-customer');
 
-        const initial = (user.firstName ? user.firstName.charAt(0) : 'U').toUpperCase();
-
-        let restaurantCellHtml = '';
+        let restCellHtml = '<span style="color:#999;">—</span>';
         if (user.role === 'staff') {
-            let optionsHtml = `<option value="">-- Unassigned --</option>`;
-            availableRestaurants.forEach(rName => {
-                const isSelected = user.assignedRestaurant === rName ? 'selected' : '';
-                optionsHtml += `<option value="${escapeHtml(rName)}" ${isSelected}>${escapeHtml(rName)}</option>`;
-            });
-            restaurantCellHtml = `
-                <select class="table-select" onchange="handleAssignRestaurant('${escapeHtml(user.id)}', this.value)">
-                    ${optionsHtml}
-                </select>
-            `;
-        } else {
-            restaurantCellHtml = `<span class="restaurant-na-tag">Not Applicable</span>`;
+            const options = cachedRestaurants.map(r =>
+                `<option value="${r.id}" ${user.assigned_restaurant === r.name ? 'selected' : ''}>${escapeHtml(r.name)}</option>`
+            ).join('');
+            restCellHtml = `
+                <select class="form-control" style="padding:4px 8px;font-size:.82rem;" onchange="handleAssignRestaurant(${user.id}, this.value)">
+                    <option value="">-- Unassigned --</option>
+                    ${options}
+                </select>`;
         }
 
+        const tr = document.createElement('tr');
         tr.innerHTML = `
-            <td>
-                <div class="user-identity">
-                    <div class="user-avatar-circle ${user.role}">${initial}</div>
-                    <div>
-                        <div class="user-full-name">${escapeHtml(user.firstName)} ${escapeHtml(user.lastName)}</div>
-                        <div class="user-id-sub">${escapeHtml(user.id)}</div>
-                    </div>
-                </div>
-            </td>
-            <td>${escapeHtml(user.email)}</td>
-            <td><span class="badge badge-${user.role}">${capitalize(user.role)}</span></td>
-            <td>${restaurantCellHtml}</td>
-            <td>
-                <div class="action-cell">
-                    <button type="button" class="btn-icon-danger" title="Delete User" onclick="handleDeleteUser('${escapeHtml(user.id)}', '${escapeHtml(user.firstName)} ${escapeHtml(user.lastName)}')">
-                        <i class="fa-solid fa-trash-can"></i>
-                    </button>
-                </div>
+            <td class="td-name">${escapeHtml(fullName)}</td>
+            <td class="td-mono">${escapeHtml(user.email)}</td>
+            <td><span class="badge ${badgeClass}">${capitalize(user.role)}</span></td>
+            <td>${restCellHtml}</td>
+            <td style="text-align:right;">
+                <button type="button" class="btn btn-danger btn-sm" onclick="handleDeleteUser(${user.id}, '${escapeHtml(fullName)}')">
+                    <i class="fa-solid fa-trash-can"></i> Delete
+                </button>
             </td>
         `;
         tbody.appendChild(tr);
     });
 }
 
-function updateSummaryStats(users) {
-    const totalEl = document.getElementById('stat-total-users');
-    const staffEl = document.getElementById('stat-staff-count');
-    const custEl = document.getElementById('stat-customer-count');
-    const adminEl = document.getElementById('stat-admin-count');
-
-    const total = users.length;
-    const staff = users.filter(u => u.role === 'staff').length;
-    const cust = users.filter(u => u.role === 'customer').length;
-    const admin = users.filter(u => u.role === 'admin').length;
-
-    if (totalEl) totalEl.textContent = total;
-    if (staffEl) staffEl.textContent = staff;
-    if (custEl) custEl.textContent = cust;
-    if (adminEl) adminEl.textContent = admin;
+async function handleAssignRestaurant(userId, restaurantId) {
+    const user = cachedUsers.find(u => u.id === userId);
+    if (!user) return;
+    try {
+        const res = await fetch('/Software-project/Backend/api/users/update.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({
+                id: user.id,
+                firstName: user.first_name,
+                lastName: user.last_name,
+                email: user.email,
+                role: user.role,
+                restaurant_id: restaurantId ? Number(restaurantId) : null
+            })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+            showToast('Restaurant assignment updated.', 'success');
+            await renderUsersTable(true);
+        } else {
+            showToast(data.error || 'Could not update assignment.', 'error');
+        }
+    } catch (e) {
+        showToast('Network error updating assignment.', 'error');
+    }
 }
 
-function handleAssignRestaurant(userId, newRestaurant) {
-    const users = getStoredUsers();
-    const target = users.find(u => u.id === userId);
-    if (!target) return;
-
-    target.assignedRestaurant = newRestaurant;
-    saveUsers(users);
-
-    const restDisplay = newRestaurant ? `to ${newRestaurant}` : 'as unassigned';
-    showToast(`${target.firstName} ${target.lastName} assigned ${restDisplay}`, 'success');
-}
-
-function handleDeleteUser(userId, userName) {
-    if (!confirm(`Are you sure you want to delete user "${userName}"? This action cannot be undone.`)) {
+async function handleDeleteUser(userId, userName) {
+    if (!confirm(`Are you sure you want to delete "${userName}"? This action cannot be undone.`)) {
         return;
     }
 
-    const users = getStoredUsers();
-    const updatedUsers = users.filter(u => u.id !== userId);
-    saveUsers(updatedUsers);
-
-    renderUsersTable();
-    showToast(`User "${userName}" has been successfully deleted.`, 'success');
+    try {
+        const res = await fetch('/Software-project/Backend/api/users/delete.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ id: userId })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+            showToast(data.error || 'Could not delete user.', 'error');
+            return;
+        }
+        await renderUsersTable(true);
+        showToast(`User "${userName}" has been successfully deleted.`, 'success');
+    } catch (e) {
+        showToast('Network error deleting user.', 'error');
+    }
 }
 
-function handleAddUserSubmit(event) {
+async function handleAddUserSubmit(event) {
     event.preventDefault();
 
     const firstName = document.getElementById('user-first-name').value.trim();
-    const lastName = document.getElementById('user-last-name').value.trim();
-    const email = document.getElementById('user-email').value.trim();
-    const role = document.getElementById('user-role').value;
+    const lastName  = document.getElementById('user-last-name').value.trim();
+    const email     = document.getElementById('user-email').value.trim();
+    const role      = document.getElementById('user-role').value;
+    const passInput = document.getElementById('user-password');
+    const password  = passInput ? passInput.value : 'Savoure123!';
     const restaurantSelect = document.getElementById('user-restaurant-select');
-    const assignedRestaurant = (role === 'staff' && restaurantSelect) ? restaurantSelect.value : '';
+    const restaurantId = (role === 'staff' && restaurantSelect && restaurantSelect.value)
+        ? Number(restaurantSelect.value)
+        : null;
 
     if (!firstName || !lastName || !email) {
         showToast('Please fill in all required fields.', 'error');
         return;
     }
 
-    const users = getStoredUsers();
+    try {
+        const res = await fetch('/Software-project/Backend/api/users/create.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({
+                firstName,
+                lastName,
+                email,
+                password,
+                role,
+                restaurant_id: restaurantId
+            })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+            showToast(data.error || 'Could not create user.', 'error');
+            return;
+        }
 
-    const duplicate = users.find(u => u.email.toLowerCase() === email.toLowerCase());
-    if (duplicate) {
-        showToast('A user with this email address already exists.', 'error');
-        return;
+        document.getElementById('add-user-form').reset();
+        closeAddUserModal();
+        await renderUsersTable(true);
+        showToast(`User ${firstName} ${lastName} added successfully!`, 'success');
+    } catch (e) {
+        showToast('Network error creating user.', 'error');
     }
-
-    const prefix = role === 'staff' ? 'staff' : (role === 'admin' ? 'admin' : 'cust');
-    const newId = `${prefix}_${Date.now().toString().slice(-4)}`;
-
-    const newUser = {
-        id: newId,
-        firstName: firstName,
-        lastName: lastName,
-        email: email,
-        role: role,
-        assignedRestaurant: assignedRestaurant
-    };
-
-    users.push(newUser);
-    saveUsers(users);
-
-    document.getElementById('add-user-form').reset();
-    closeAddUserModal();
-
-    renderUsersTable();
-    showToast(`User ${firstName} ${lastName} added successfully!`, 'success');
 }
 
 function handleRoleChange(selectedRole) {
@@ -348,12 +249,12 @@ function filterUsersByRole(role, btnElement) {
     currentRoleFilter = role;
     document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
     if (btnElement) btnElement.classList.add('active');
-    renderUsersTable();
+    renderUsersTable(false);
 }
 
 function handleUserSearch(query) {
     currentSearchQuery = query;
-    renderUsersTable();
+    renderUsersTable(false);
 }
 
 function tickClock() {
@@ -399,12 +300,13 @@ function capitalize(str) {
     return str.charAt(0).toUpperCase() + str.slice(1);
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
     setInterval(tickClock, 1000);
     tickClock();
 
+    await loadRestaurantsList();
     populateRestaurantDropdowns();
-    renderUsersTable();
+    await renderUsersTable(true);
 
     const form = document.getElementById('add-user-form');
     if (form) {

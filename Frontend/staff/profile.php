@@ -1,7 +1,6 @@
 <?php
 require_once __DIR__ . '/../../includes/staff_context.php';
 
-// Handle form save
 $saved  = false;
 $errors = [];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -17,11 +16,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (empty($errors)) {
         $saved = true;
-        // In a real app: update DB here
     }
 }
 
-// Mock per-staff data for the employment section
 $staff_details = [
     'nour'    => ['email'=>'nour.khalil@savoure.com',    'phone'=>'+20 100 111 2233', 'hired'=>'March 2022',   'salary'=>'12,500 EGP/mo', 'shift'=>'Fri–Tue · 17:00–01:00', 'hours_week'=>40],
     'tarek'   => ['email'=>'tarek.mansour@savoure.com',  'phone'=>'+20 101 444 5566', 'hired'=>'June 2021',    'salary'=>'12,500 EGP/mo', 'shift'=>'Sat–Wed · 16:00–00:00', 'hours_week'=>40],
@@ -130,7 +127,6 @@ $page = basename($_SERVER['PHP_SELF']);
         .alert-success { background: #edfaf4; color: #2a7a5a; border: 1px solid #b8e8d4; }
         .alert-error   { background: #fff2f2; color: #c0415b; border: 1px solid #f5c2cc; }
 
-        /* Employment info grid */
         .emp-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;

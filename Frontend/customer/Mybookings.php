@@ -25,10 +25,8 @@
                 <a href="Reservation.php" class="btn btn-gold"><i class="fa-solid fa-plus"></i> New reservation</a>
             </div>
 
-            <!-- Summary -->
             <div class="stats bk-stats" id="bk-stats"></div>
 
-            <!-- Filters -->
             <div class="filters" id="bk-filters">
                 <button type="button" class="filter-btn active" data-filter="all">All</button>
                 <button type="button" class="filter-btn" data-filter="upcoming">Upcoming</button>
@@ -36,13 +34,11 @@
                 <button type="button" class="filter-btn" data-filter="cancelled">Cancelled</button>
             </div>
 
-            <!-- List -->
             <div class="bk-list" id="bk-list"></div>
         </main>
     </div>
 </div>
 
-<!-- Cancel confirmation -->
 <div class="modal-backdrop" id="cancel-modal" role="dialog" aria-modal="true" aria-labelledby="cancel-title">
     <div class="modal">
         <div class="modal-head">
@@ -60,7 +56,6 @@
 </div>
 
 <div class="toast-zone" id="toast-zone"></div>
-<script src="../../includes/users.js"></script>
 <script src="../js/myBookings.js"></script>
 </body>
 </html>

@@ -22,7 +22,6 @@ $form = [
     'phone' => $customer_id === 'sarah' ? '+20 100 234 5678' : '+20 101 999 1234',
 ];
 
-// Handle form save
 $saved  = false;
 $errors = [];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
