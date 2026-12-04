@@ -1,5 +1,3 @@
-
-
 const COLORS = {
     navy: '#1b2a4a',
     gold: '#a8843e',
@@ -138,21 +136,18 @@ function renderRevenueChart(names, revenue) {
 }
 
 function renderSummary(data) {
-    const counts = data.user_counts || { staff: 0, customer: 0 };
-    const dailyTotals = data.orders_30days || [];
+    const t = data.totals || {};
     const revenue = data.revenue_data || [];
     const names = data.restaurant_names || [];
 
-    const totalOrders = dailyTotals.reduce((a, b) => a + b, 0);
-    const totalRevenue = revenue.reduce((a, b) => a + b, 0);
     const maxRev = revenue.length ? Math.max(...revenue) : 0;
-    const topIndex = maxRev > 0 ? revenue.indexOf(maxRev) : 0;
+    const topIndex = maxRev > 0 ? revenue.indexOf(maxRev) : -1;
 
     const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-    set('an-active-users', (counts.staff || 0) + (counts.customer || 0));
-    set('an-total-orders', formatNumber(totalOrders));
-    set('an-total-revenue', formatNumber(totalRevenue));
-    set('an-top-rest', names[topIndex] || '-');
+    set('an-active-users', formatNumber(t.users || 0));
+    set('an-total-orders', formatNumber(t.orders || 0));
+    set('an-total-revenue', formatNumber(t.revenue || 0));
+    set('an-top-rest', topIndex >= 0 ? names[topIndex] : '-');
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -170,6 +165,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const res = await fetch('/Software-project/Backend/api/admin/analytics.php', {
             credentials: 'same-origin'
         });
+        if (res.status === 403) { window.location.href = '../login.html'; return; }
         if (!res.ok) throw new Error('Failed to load analytics');
         const data = await res.json();
 

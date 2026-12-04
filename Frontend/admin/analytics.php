@@ -79,12 +79,12 @@
                         <div class="stat-icon cream"><i class="fa-solid fa-coins"></i></div>
                     </div>
                     <div class="stat-value" id="an-total-revenue">0</div>
-                    <div class="stat-label">Revenue (EGP)</div>
+                    <div class="stat-label">Revenue (30 days, EGP)</div>
                 </div>
 
-                <div class="stat-card dark">
+                <div class="stat-card">
                     <div class="stat-top">
-                        <div class="stat-icon navy"><i class="fa-solid fa-trophy"></i></div>
+                        <div class="stat-icon cream"><i class="fa-solid fa-trophy"></i></div>
                     </div>
                     <div class="stat-value" id="an-top-rest" style="font-size: 1.15rem;">-</div>
                     <div class="stat-label">Top Earning Restaurant</div>
@@ -105,7 +105,7 @@
                             <h3 class="chart-title">Orders in the last 30 days</h3>
                             <p class="chart-sub">Total orders placed per day across all restaurants</p>
                         </div>
-                        <span class="chart-note">Sample data</span>
+                        <span class="chart-note">Live data</span>
                     </div>
                     <div class="chart-box"><canvas id="orders-chart"></canvas></div>
                 </div>
@@ -128,7 +128,7 @@
                         <h3 class="chart-title">Revenue by restaurant</h3>
                         <p class="chart-sub">Total revenue over the last 30 days, in EGP</p>
                     </div>
-                    <span class="chart-note">Sample data</span>
+                    <span class="chart-note">Live data</span>
                 </div>
                 <div class="chart-box"><canvas id="revenue-chart"></canvas></div>
             </div>
