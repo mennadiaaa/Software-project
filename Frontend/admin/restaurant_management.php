@@ -50,7 +50,7 @@
 
                 <div class="stat-card">
                     <div class="stat-top">
-                        <div class="stat-icon navy"><i class="fa-solid fa-user-tie"></i></div>
+                        <div class="stat-icon cream"><i class="fa-solid fa-user-tie"></i></div>
                     </div>
                     <div class="stat-value" id="stat-assigned-staff">0</div>
                     <div class="stat-label">Assigned Staff</div>
