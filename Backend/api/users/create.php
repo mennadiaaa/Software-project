@@ -14,14 +14,14 @@ if (empty($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'admin') {
 
 require_once __DIR__ . '/../../db/connection.php';
 
-$data = json_decode(file_get_contents('php://input'), true);
+$data = json_decode(file_get_contents('php://input'), true) ?: [];
 
 $firstName    = trim($data['firstName']    ?? '');
 $lastName     = trim($data['lastName']     ?? '');
 $email        = trim($data['email']        ?? '');
 $password     = $data['password']          ?? '';
 $role         = $data['role']              ?? 'customer';
-$restaurantId = $data['restaurant_id']     ?? null;
+$restaurantId = !empty($data['restaurant_id']) ? (int)$data['restaurant_id'] : null;
 
 if (!$firstName || !$lastName || !$email || !$password) {
     http_response_code(400);
@@ -29,7 +29,19 @@ if (!$firstName || !$lastName || !$email || !$password) {
     exit;
 }
 
-if (!in_array($role, ['admin', 'staff', 'customer'])) {
+if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    http_response_code(400);
+    echo json_encode(['error' => 'Please enter a valid email address']);
+    exit;
+}
+
+if (strlen($password) < 8) {
+    http_response_code(400);
+    echo json_encode(['error' => 'Password must be at least 8 characters']);
+    exit;
+}
+
+if (!in_array($role, ['admin', 'staff', 'customer'], true)) {
     http_response_code(400);
     echo json_encode(['error' => 'Invalid role']);
     exit;
@@ -46,16 +58,38 @@ if ($chk->fetch()) {
     exit;
 }
 
+// Staff assignment must point at a real restaurant
+if ($role === 'staff' && $restaurantId) {
+    $rchk = $pdo->prepare("SELECT id FROM restaurants WHERE id = ?");
+    $rchk->execute([$restaurantId]);
+    if (!$rchk->fetch()) {
+        http_response_code(400);
+        echo json_encode(['error' => 'Selected restaurant does not exist']);
+        exit;
+    }
+}
+
 $hash = password_hash($password, PASSWORD_DEFAULT);
 
-$stmt = $pdo->prepare("INSERT INTO users (first_name, last_name, email, password_hash, role) VALUES (?, ?, ?, ?, ?)");
-$stmt->execute([$firstName, $lastName, $email, $hash, $role]);
-$newId = (int)$pdo->lastInsertId();
+try {
+    $pdo->beginTransaction();
 
-// If staff, insert staff_assignment
-if ($role === 'staff' && $restaurantId) {
-    $sa = $pdo->prepare("INSERT INTO staff_assignments (user_id, restaurant_id) VALUES (?, ?)");
-    $sa->execute([$newId, (int)$restaurantId]);
+    $stmt = $pdo->prepare("INSERT INTO users (first_name, last_name, email, password_hash, role) VALUES (?, ?, ?, ?, ?)");
+    $stmt->execute([$firstName, $lastName, $email, $hash, $role]);
+    $newId = (int)$pdo->lastInsertId();
+
+    // If staff, insert staff_assignment
+    if ($role === 'staff' && $restaurantId) {
+        $sa = $pdo->prepare("INSERT INTO staff_assignments (user_id, restaurant_id) VALUES (?, ?)");
+        $sa->execute([$newId, $restaurantId]);
+    }
+
+    $pdo->commit();
+} catch (PDOException $e) {
+    if ($pdo->inTransaction()) $pdo->rollBack();
+    http_response_code(500);
+    echo json_encode(['error' => 'Could not create user']);
+    exit;
 }
 
 echo json_encode(['success' => true, 'id' => $newId]);
