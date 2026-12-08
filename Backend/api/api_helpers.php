@@ -1,7 +1,7 @@
 <?php
 // Shared helpers for the API endpoints.
 // !! ADJUST THIS ONE LINE to wherever your connection.php lives !!
-require_once __DIR__ . '/../config/connection.php';
+require_once __DIR__ . '/../db/connection.php';
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
