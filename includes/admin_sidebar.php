@@ -39,6 +39,10 @@ $admin_param = '';
             <span class="icon"><i class="fa-solid fa-store"></i></span>
             Restaurant Management
         </a>
+        <a href="menu_management.php<?= $admin_param ?>" class="nav-link <?= $page === 'menu_management.php' ? 'active' : '' ?>">
+        <span class="icon"><i class="fa-solid fa-book-open"></i></span>
+         Menu Management
+         </a>
 
         <a href="analytics.php<?= $admin_param ?>" class="nav-link <?= $page === 'analytics.php' ? 'active' : '' ?>">
             <span class="icon"><i class="fa-solid fa-chart-pie"></i></span>

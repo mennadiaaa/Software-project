@@ -1,0 +1,408 @@
+/* Savouré — Admin Menu Management */
+
+const API = '/Software-project/Backend/api';
+
+const state = {
+    restaurants: [],
+    restaurantId: 0,
+    sections: [],
+    activeSectionId: null,
+    editingSectionId: null,
+    editingItemId: null,
+};
+
+/* ---------- Utilities ---------- */
+function esc(s) {
+    if (s == null) return '';
+    return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+}
+function fmtPrice(p) {
+    return Number(p).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+}
+function iconClass(icon) {
+    const clean = String(icon || '').replace(/^fa-solid\s+/, '').replace(/^fa-/, '').trim();
+    return clean ? `fa-solid fa-${clean}` : 'fa-solid fa-utensils';
+}
+function showToast(msg, type = 'success') {
+    let zone = document.querySelector('.toast-zone');
+    if (!zone) { zone = document.createElement('div'); zone.className = 'toast-zone'; document.body.appendChild(zone); }
+    const t = document.createElement('div');
+    t.className = `toast ${type}`;
+    t.textContent = msg;
+    zone.appendChild(t);
+    setTimeout(() => { t.classList.add('fade-out'); setTimeout(() => t.remove(), 300); }, 3200);
+}
+
+async function apiGet(path) {
+    const res = await fetch(API + path, { credentials: 'same-origin' });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+    return data;
+}
+async function apiPost(path, body) {
+    const res = await fetch(API + path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+    return data;
+}
+
+/* ---------- Load restaurants + initial data ---------- */
+async function loadRestaurants() {
+    const list = await apiGet('/restaurants/index.php');
+    state.restaurants = list || [];
+    if (!state.restaurants.length) {
+        showToast('No restaurants found. Create one first.', 'error');
+        return;
+    }
+    const wanted = Number(window.SAVOURE_INITIAL_RESTAURANT) || 0;
+    const found = state.restaurants.some(r => r.id === wanted);
+    state.restaurantId = found ? wanted : state.restaurants[0].id;
+
+    const picker = document.getElementById('rest-picker');
+    picker.innerHTML = state.restaurants
+        .map(r => `<option value="${r.id}" ${r.id === state.restaurantId ? 'selected' : ''}>${esc(r.name)}</option>`)
+        .join('');
+    picker.addEventListener('change', async (e) => {
+        state.restaurantId = Number(e.target.value);
+        state.activeSectionId = null;
+        await loadMenu();
+    });
+}
+
+async function loadMenu() {
+    const data = await apiGet(`/menu/admin_list.php?restaurant_id=${state.restaurantId}`);
+    state.sections = data.sections || [];
+    if (state.activeSectionId && !state.sections.some(s => s.id === state.activeSectionId)) {
+        state.activeSectionId = null;
+    }
+    if (!state.activeSectionId && state.sections.length) {
+        state.activeSectionId = state.sections[0].id;
+    }
+    renderSections();
+    renderItems();
+}
+
+/* ---------- Render sections ---------- */
+function renderSections() {
+    const list = document.getElementById('sections-list');
+    const countEl = document.getElementById('sec-count');
+    countEl.textContent = state.sections.length;
+
+    if (!state.sections.length) {
+        list.innerHTML = `<div class="empty-panel"><i class="fa-solid fa-layer-group"></i><p>No sections yet. Click "Add Section" to create one.</p></div>`;
+        return;
+    }
+
+    list.innerHTML = state.sections.map((s, i) => `
+        <div class="sec-row ${s.id === state.activeSectionId ? 'active' : ''}" data-id="${s.id}">
+            <div class="sec-icon"><i class="${iconClass(s.icon)}"></i></div>
+            <div class="sec-main">
+                <div class="sec-name">${esc(s.name)}</div>
+                <div class="sec-meta">${s.items.length} item${s.items.length === 1 ? '' : 's'}</div>
+            </div>
+            <div class="sec-actions">
+                <button type="button" class="sec-btn" title="Move up" data-action="up" ${i === 0 ? 'disabled' : ''}><i class="fa-solid fa-arrow-up"></i></button>
+                <button type="button" class="sec-btn" title="Move down" data-action="down" ${i === state.sections.length - 1 ? 'disabled' : ''}><i class="fa-solid fa-arrow-down"></i></button>
+                <button type="button" class="sec-btn" title="Edit" data-action="edit"><i class="fa-solid fa-pen"></i></button>
+                <button type="button" class="sec-btn danger" title="Delete" data-action="delete"><i class="fa-solid fa-trash-can"></i></button>
+            </div>
+        </div>
+    `).join('');
+
+    list.querySelectorAll('.sec-row').forEach(row => {
+        const id = Number(row.dataset.id);
+        row.addEventListener('click', (e) => {
+            if (e.target.closest('[data-action]')) return;
+            state.activeSectionId = id;
+            renderSections();
+            renderItems();
+        });
+        row.querySelectorAll('[data-action]').forEach(btn => {
+            btn.addEventListener('click', async (e) => {
+                e.stopPropagation();
+                const action = btn.dataset.action;
+                if (action === 'edit')   return openSectionModal(id);
+                if (action === 'delete') return deleteSection(id);
+                if (action === 'up')     return moveSection(id, -1);
+                if (action === 'down')   return moveSection(id, +1);
+            });
+        });
+    });
+}
+
+/* ---------- Render items ---------- */
+function renderItems() {
+    const panel = document.getElementById('items-list');
+    const toolbar = document.getElementById('item-toolbar');
+    const titleEl = document.getElementById('items-panel-title');
+    const toolbarTitle = document.getElementById('item-toolbar-title');
+    const countEl = document.getElementById('item-count');
+
+    const section = state.sections.find(s => s.id === state.activeSectionId);
+    if (!section) {
+        toolbar.style.display = 'none';
+        titleEl.textContent = 'Items';
+        countEl.textContent = '0';
+        panel.innerHTML = `<div class="empty-panel"><i class="fa-solid fa-utensils"></i><p>Select a section to see its items.</p></div>`;
+        return;
+    }
+
+    toolbar.style.display = 'flex';
+    titleEl.textContent = section.name;
+    toolbarTitle.textContent = `Items in "${section.name}"`;
+    countEl.textContent = section.items.length;
+
+    if (!section.items.length) {
+        panel.innerHTML = `<div class="empty-panel"><i class="fa-solid fa-plate-wheat"></i><p>No items in this section yet.</p></div>`;
+        return;
+    }
+
+    panel.innerHTML = section.items.map((it, i) => `
+        <div class="item-row" data-id="${it.id}">
+            <div>
+                <div class="item-name">${esc(it.name)}</div>
+                ${it.description ? `<div class="item-desc">${esc(it.description)}</div>` : ''}
+            </div>
+            <div class="item-price">${fmtPrice(it.price)} EGP</div>
+            <div>
+                <button type="button" class="avail-pill ${it.is_available ? 'on' : 'off'}" data-action="toggle">
+                    <i class="fa-solid fa-${it.is_available ? 'circle-check' : 'circle-xmark'}"></i>
+                    ${it.is_available ? 'Available' : 'Hidden'}
+                </button>
+            </div>
+            <div class="item-actions">
+                <button type="button" class="item-reorder-btn" title="Move up" data-action="up" ${i === 0 ? 'disabled' : ''}><i class="fa-solid fa-arrow-up"></i></button>
+                <button type="button" class="item-reorder-btn" title="Move down" data-action="down" ${i === section.items.length - 1 ? 'disabled' : ''}><i class="fa-solid fa-arrow-down"></i></button>
+                <button type="button" class="sec-btn" title="Edit" data-action="edit"><i class="fa-solid fa-pen"></i></button>
+                <button type="button" class="sec-btn danger" title="Delete" data-action="delete"><i class="fa-solid fa-trash-can"></i></button>
+            </div>
+        </div>
+    `).join('');
+
+    panel.querySelectorAll('.item-row').forEach(row => {
+        const id = Number(row.dataset.id);
+        row.querySelectorAll('[data-action]').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                const action = btn.dataset.action;
+                if (action === 'edit')   return openItemModal(id);
+                if (action === 'delete') return deleteItem(id);
+                if (action === 'toggle') return toggleItemAvailability(id);
+                if (action === 'up')     return moveItem(id, -1);
+                if (action === 'down')   return moveItem(id, +1);
+            });
+        });
+    });
+}
+
+/* ---------- Section modal ---------- */
+function openSectionModal(id = null) {
+    state.editingSectionId = id;
+    const isEdit = id !== null;
+    document.getElementById('section-modal-title').textContent = isEdit ? 'Edit Section' : 'Add Section';
+    document.getElementById('section-submit-btn').textContent = isEdit ? 'Save Changes' : 'Create Section';
+
+    if (isEdit) {
+        const s = state.sections.find(x => x.id === id);
+        document.getElementById('sec-name').value = s ? s.name : '';
+        document.getElementById('sec-icon').value = s ? (s.icon || '') : '';
+    } else {
+        document.getElementById('section-form').reset();
+    }
+    document.getElementById('section-modal').classList.add('open');
+    setTimeout(() => document.getElementById('sec-name').focus(), 50);
+}
+function closeSectionModal() {
+    document.getElementById('section-modal').classList.remove('open');
+    state.editingSectionId = null;
+}
+
+async function submitSection(e) {
+    e.preventDefault();
+    const name = document.getElementById('sec-name').value.trim();
+    const icon = document.getElementById('sec-icon').value.trim();
+    if (!name) return showToast('Section name is required.', 'error');
+
+    try {
+        if (state.editingSectionId === null) {
+            await apiPost('/menu/sections_create.php', { restaurant_id: state.restaurantId, name, icon });
+            showToast('Section created.', 'success');
+        } else {
+            await apiPost('/menu/sections_update.php', { id: state.editingSectionId, name, icon });
+            showToast('Section updated.', 'success');
+        }
+        closeSectionModal();
+        await loadMenu();
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
+}
+
+async function deleteSection(id) {
+    const s = state.sections.find(x => x.id === id);
+    if (!s) return;
+    const msg = s.items.length
+        ? `Delete "${s.name}"? This section has ${s.items.length} item${s.items.length === 1 ? '' : 's'} and they will all be deleted too.`
+        : `Delete section "${s.name}"?`;
+    if (!confirm(msg)) return;
+
+    try {
+        await apiPost('/menu/sections_delete.php', { id });
+        if (state.activeSectionId === id) state.activeSectionId = null;
+        showToast('Section deleted.', 'success');
+        await loadMenu();
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
+}
+
+async function moveSection(id, delta) {
+    const idx = state.sections.findIndex(s => s.id === id);
+    if (idx < 0) return;
+    const newIdx = idx + delta;
+    if (newIdx < 0 || newIdx >= state.sections.length) return;
+
+    const reordered = state.sections.slice();
+    [reordered[idx], reordered[newIdx]] = [reordered[newIdx], reordered[idx]];
+    const orderedIds = reordered.map(s => s.id);
+
+    // Optimistic re-render
+    state.sections = reordered;
+    renderSections();
+
+    try {
+        await apiPost('/menu/sections_reorder.php', { restaurant_id: state.restaurantId, ordered_ids: orderedIds });
+    } catch (err) {
+        showToast(err.message, 'error');
+        await loadMenu();
+    }
+}
+
+/* ---------- Item modal ---------- */
+function openItemModal(id = null) {
+    if (!state.activeSectionId) return showToast('Select a section first.', 'error');
+    state.editingItemId = id;
+    const isEdit = id !== null;
+    document.getElementById('item-modal-title').textContent = isEdit ? 'Edit Item' : 'Add Item';
+    document.getElementById('item-submit-btn').textContent = isEdit ? 'Save Changes' : 'Create Item';
+
+    if (isEdit) {
+        const s = state.sections.find(x => x.id === state.activeSectionId);
+        const it = s.items.find(x => x.id === id);
+        document.getElementById('item-name').value = it.name;
+        document.getElementById('item-desc').value = it.description || '';
+        document.getElementById('item-price').value = it.price;
+        document.getElementById('item-avail').value = String(it.is_available);
+    } else {
+        document.getElementById('item-form').reset();
+        document.getElementById('item-avail').value = '1';
+    }
+    document.getElementById('item-modal').classList.add('open');
+    setTimeout(() => document.getElementById('item-name').focus(), 50);
+}
+function closeItemModal() {
+    document.getElementById('item-modal').classList.remove('open');
+    state.editingItemId = null;
+}
+
+async function submitItem(e) {
+    e.preventDefault();
+    const name = document.getElementById('item-name').value.trim();
+    const description = document.getElementById('item-desc').value.trim();
+    const price = document.getElementById('item-price').value;
+    const is_available = Number(document.getElementById('item-avail').value);
+
+    if (!name) return showToast('Item name is required.', 'error');
+    if (!price || Number(price) <= 0) return showToast('Price must be greater than 0.', 'error');
+
+    try {
+        if (state.editingItemId === null) {
+            await apiPost('/menu/items_create.php', {
+                section_id: state.activeSectionId,
+                name, description, price: Number(price), is_available,
+            });
+            showToast('Item created.', 'success');
+        } else {
+            await apiPost('/menu/items_update.php', {
+                id: state.editingItemId,
+                name, description, price: Number(price), is_available,
+            });
+            showToast('Item updated.', 'success');
+        }
+        closeItemModal();
+        await loadMenu();
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
+}
+
+async function deleteItem(id) {
+    if (!confirm('Delete this item?')) return;
+    try {
+        await apiPost('/menu/items_delete.php', { id });
+        showToast('Item deleted.', 'success');
+        await loadMenu();
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
+}
+
+async function toggleItemAvailability(id) {
+    const s = state.sections.find(x => x.id === state.activeSectionId);
+    const it = s.items.find(x => x.id === id);
+    if (!it) return;
+    try {
+        await apiPost('/menu/items_update.php', {
+            id: it.id,
+            name: it.name,
+            description: it.description || '',
+            price: it.price,
+            is_available: it.is_available ? 0 : 1,
+        });
+        await loadMenu();
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
+}
+
+async function moveItem(id, delta) {
+    const s = state.sections.find(x => x.id === state.activeSectionId);
+    if (!s) return;
+    const idx = s.items.findIndex(x => x.id === id);
+    if (idx < 0) return;
+    const newIdx = idx + delta;
+    if (newIdx < 0 || newIdx >= s.items.length) return;
+
+    const reordered = s.items.slice();
+    [reordered[idx], reordered[newIdx]] = [reordered[newIdx], reordered[idx]];
+    const orderedIds = reordered.map(x => x.id);
+
+    s.items = reordered;
+    renderItems();
+
+    try {
+        await apiPost('/menu/items_reorder.php', { section_id: s.id, ordered_ids: orderedIds });
+    } catch (err) {
+        showToast(err.message, 'error');
+        await loadMenu();
+    }
+}
+
+/* ---------- Init ---------- */
+document.addEventListener('DOMContentLoaded', async () => {
+    document.getElementById('section-form').addEventListener('submit', submitSection);
+    document.getElementById('item-form').addEventListener('submit', submitItem);
+    document.getElementById('section-modal').addEventListener('click', e => { if (e.target.id === 'section-modal') closeSectionModal(); });
+    document.getElementById('item-modal').addEventListener('click', e => { if (e.target.id === 'item-modal') closeItemModal(); });
+
+    try {
+        await loadRestaurants();
+        if (state.restaurantId) await loadMenu();
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
+});
