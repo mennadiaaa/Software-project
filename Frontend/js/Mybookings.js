@@ -1,4 +1,4 @@
-/* Savouré — My Bookings (Database-backed) */
+/* Savouré — My Bookings (Database-backed, with staff approval) */
 (function () {
   'use strict';
 
@@ -46,9 +46,16 @@
     };
   }
 
+  /* DB status -> what the customer sees
+     pending  = waiting for staff
+     upcoming = accepted by staff
+     declined = refused by staff                                  */
   function statusOf(b, parsed) {
+    var over = parsed && parsed.endsAt <= new Date();
     if (b.status === 'cancelled') return 'cancelled';
-    if (b.status === 'past' || (parsed && parsed.endsAt <= new Date())) return 'past';
+    if (b.status === 'declined')  return 'declined';
+    if (b.status === 'pending')   return over ? 'expired' : 'pending';
+    if (b.status === 'past' || over) return 'past';
     return 'upcoming';
   }
 
@@ -69,6 +76,8 @@
     }
   }
 
+  function isActive(s) { return s === 'upcoming' || s === 'pending'; }
+
   function myBookings() {
     var out = bookingsCache.map(function (b) {
       var parsed = parseBooking(b);
@@ -76,7 +85,7 @@
     });
 
     out.sort(function (a, b) {
-      var aUp = a.status === 'upcoming', bUp = b.status === 'upcoming';
+      var aUp = isActive(a.status), bUp = isActive(b.status);
       if (aUp !== bUp) return aUp ? -1 : 1;
       var at = a.parsed ? a.parsed.startsAt.getTime() : 0;
       var bt = b.parsed ? b.parsed.startsAt.getTime() : 0;
@@ -86,14 +95,23 @@
   }
 
   var BADGES = {
-    upcoming:  { cls: 'badge-confirmed', label: 'Upcoming' },
+    pending:   { cls: 'badge-pending',   label: 'Waiting for approval' },
+    upcoming:  { cls: 'badge-confirmed', label: 'Accepted' },
     past:      { cls: 'badge-served',    label: 'Completed' },
+    declined:  { cls: 'badge-cancelled', label: 'Declined' },
+    expired:   { cls: 'badge-cancelled', label: 'Expired' },
     cancelled: { cls: 'badge-cancelled', label: 'Cancelled' }
   };
 
+  var STATUS_NOTES = {
+    pending:  'Your request was sent. The restaurant will accept or decline it soon.',
+    declined: 'Sorry, the restaurant could not accept this reservation.',
+    expired:  'This request was never answered and its time has passed.'
+  };
+
   function renderStats(list) {
-    var n = { upcoming: 0, past: 0, cancelled: 0 };
-    list.forEach(function (x) { n[x.status]++; });
+    var n = { pending: 0, upcoming: 0, past: 0 };
+    list.forEach(function (x) { if (n[x.status] !== undefined) n[x.status]++; });
 
     function card(cls, icon, iconCls, value, label) {
       return '<div class="stat-card' + cls + '"><div class="stat-top"><div class="stat-icon ' + iconCls + '">' +
@@ -102,9 +120,9 @@
     }
     $('bk-stats').innerHTML =
       card('', 'fa-solid fa-book-open', 'cream', list.length, 'Total bookings') +
-      card(' dark', 'fa-solid fa-calendar-check', 'navy', n.upcoming, 'Upcoming') +
-      card('', 'fa-solid fa-circle-check', 'gold', n.past, 'Completed') +
-      card('', 'fa-solid fa-ban', 'cream', n.cancelled, 'Cancelled');
+      card('', 'fa-solid fa-hourglass-half', 'cream', n.pending, 'Waiting') +
+      card(' dark', 'fa-solid fa-calendar-check', 'navy', n.upcoming, 'Accepted') +
+      card('', 'fa-solid fa-circle-check', 'gold', n.past, 'Completed');
   }
 
   function cardHTML(x) {
@@ -124,12 +142,15 @@
     }
 
     var actions = '';
-    if (x.status === 'upcoming') {
+    if (isActive(x.status)) {
       actions = '<button type="button" class="btn btn-danger btn-sm" data-cancel="' + esc(b.ref_code) + '">' +
                 '<i class="fa-solid fa-xmark"></i> Cancel</button>';
     } else {
       actions = '<a href="Reservation.php" class="btn btn-ghost btn-sm"><i class="fa-solid fa-rotate-right"></i> Book again</a>';
     }
+
+    var statusNote = STATUS_NOTES[x.status]
+      ? '<p class="bk-notes"><strong>' + esc(STATUS_NOTES[x.status]) + '</strong></p>' : '';
 
     return '<article class="bk-card is-' + x.status + '">' +
       '<div class="bk-date">' + dateBlock + '</div>' +
@@ -137,6 +158,7 @@
         '<div class="bk-top"><h3 class="bk-name">' + esc(b.restaurant) + '</h3>' +
         '<span class="badge ' + badge.cls + '"><i class="fa-solid fa-circle"></i>' + badge.label + '</span></div>' +
         '<ul class="bk-facts">' + facts + '</ul>' +
+        statusNote +
         (b.notes ? '<p class="bk-notes">' + esc(b.notes) + '</p>' : '') +
       '</div>' +
       '<div class="bk-side">' +
@@ -154,9 +176,15 @@
       (total === 0 ? '<a href="Reservation.php" class="btn btn-gold">Make a reservation</a>' : '') + '</div>';
   }
 
+  function matchesFilter(x) {
+    if (filter === 'all') return true;
+    if (filter === 'declined') return x.status === 'declined' || x.status === 'expired';
+    return x.status === filter;
+  }
+
   function render() {
     var all = myBookings();
-    var shown = all.filter(function (x) { return filter === 'all' || x.status === filter; });
+    var shown = all.filter(matchesFilter);
     renderStats(all);
     $('bk-list').innerHTML = shown.length ? shown.map(cardHTML).join('') : emptyHTML(all.length);
   }
@@ -228,5 +256,7 @@
     bind();
     bookingsCache = await loadAll();
     render();
+    // refresh every 30s so the customer sees the staff's answer without reloading
+    setInterval(async function () { bookingsCache = await loadAll(); render(); }, 30000);
   });
 })();

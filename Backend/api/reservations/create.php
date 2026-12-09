@@ -1,74 +1,87 @@
 <?php
-header('Content-Type: application/json');
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: POST, GET, OPTIONS');
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(200); exit; }
+/* POST /api/reservations/create.php
+   New bookings are saved as 'pending' until a staff member accepts them. */
+require_once __DIR__ . '/../api_helpers.php';
 
-session_start();
+require_method('POST');
 
-if (empty($_SESSION['user_id'])) {
-    http_response_code(401);
-    echo json_encode(['error' => 'Not authenticated']);
-    exit;
-}
+$uid = session_user_id();
+if ($uid === null) json_error('Please sign in first.', 401);
 
-require_once __DIR__ . '/../../db/connection.php';
+$in = read_json_body();
 
-$data = json_decode(file_get_contents('php://input'), true);
+$restaurantId = (int)($in['restaurant_id'] ?? 0);
+$dateStr      = (string)($in['date'] ?? '');
+$start        = (int)($in['start_hour'] ?? -1);
+$end          = (int)($in['end_hour'] ?? -1);
+$guests       = (int)($in['guests'] ?? 0);
+$seating      = $in['seating'] ?? null;
+$notes        = trim((string)($in['notes'] ?? ''));
 
-$restaurantId = (int)($data['restaurant_id'] ?? 0);
-$date         = $data['date']       ?? '';
-$startHour    = (int)($data['start_hour'] ?? 0);
-$endHour      = (int)($data['end_hour']   ?? 0);
-$guests       = (int)($data['guests']     ?? 1);
-$seating      = $data['seating']          ?? null;
-$notes        = $data['notes']            ?? '';
+const MIN_GUESTS = 1, MAX_GUESTS = 12, MAX_DAYS_AHEAD = 90;
+$SLOTS = [13 => 15, 15 => 17, 17 => 19, 19 => 21, 21 => 23];
 
-if (!$restaurantId || !$date || !$startHour || !$endHour || !$guests) {
-    http_response_code(400);
-    echo json_encode(['error' => 'Missing required fields']);
-    exit;
-}
+date_default_timezone_set('Africa/Cairo');
 
-if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
-    http_response_code(400);
-    echo json_encode(['error' => 'Invalid date format']);
-    exit;
-}
-
-function generateRefCode(): string {
-    $chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    $out = '';
-    for ($i = 0; $i < 6; $i++) {
-        $out .= $chars[random_int(0, strlen($chars) - 1)];
-    }
-    return 'RSV-' . $out;
-}
+$date = DateTime::createFromFormat('Y-m-d', $dateStr);
+if (!$date || $date->format('Y-m-d') !== $dateStr) json_error('Invalid date.');
+$date->setTime(0, 0);
+$today = new DateTime('today');
+if ($date < $today) json_error('You cannot book a date in the past.');
+if ($date > (clone $today)->modify('+' . MAX_DAYS_AHEAD . ' days')) json_error('Reservations open up to ' . MAX_DAYS_AHEAD . ' days ahead.');
+if (!isset($SLOTS[$start]) || $SLOTS[$start] !== $end) json_error('Invalid time slot.');
+if ($date == $today && $start <= (int)date('G')) json_error('That time slot has already passed.');
+if ($guests < MIN_GUESTS || $guests > MAX_GUESTS) json_error('Guests must be between ' . MIN_GUESTS . ' and ' . MAX_GUESTS . '.');
+if (mb_strlen($notes) > 300) json_error('Special requests are limited to 300 characters.');
 
 $pdo = getDB();
+try {
+    $pdo->beginTransaction();
 
-do {
-    $refCode = generateRefCode();
-    $chk = $pdo->prepare("SELECT id FROM reservations WHERE ref_code = ?");
-    $chk->execute([$refCode]);
-} while ($chk->fetch());
+    $s = $pdo->prepare('SELECT id, name, category FROM restaurants WHERE id = ? FOR UPDATE');
+    $s->execute([$restaurantId]);
+    $rest = $s->fetch();
+    if (!$rest) { $pdo->rollBack(); json_error('Restaurant not found.', 404); }
 
-$seatingVal = ($seating && in_array($seating, ['Indoor', 'Outdoor'])) ? $seating : null;
+    $needsSeating = ($rest['name'] === 'Mo Bistro' || $rest['category'] === 'Egyptian');
+    if ($needsSeating) {
+        if (!in_array($seating, ['Indoor', 'Outdoor'], true)) { $pdo->rollBack(); json_error('Please choose indoor or outdoor seating.'); }
+    } else {
+        $seating = null;
+    }
 
-$stmt = $pdo->prepare("
-    INSERT INTO reservations (ref_code, user_id, restaurant_id, date, start_hour, end_hour, guests, seating, notes, status)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'upcoming')
-");
-$stmt->execute([
-    $refCode,
-    (int)$_SESSION['user_id'],
-    $restaurantId,
-    $date,
-    $startHour,
-    $endHour,
-    $guests,
-    $seatingVal,
-    trim($notes)
-]);
+    // pending + accepted ('upcoming') both hold a place
+    $s = $pdo->prepare("SELECT COUNT(*) FROM reservations
+        WHERE user_id = ? AND date = ? AND status IN ('pending','upcoming') AND start_hour < ? AND end_hour > ?");
+    $s->execute([$uid, $dateStr, $end, $start]);
+    if ($s->fetchColumn() > 0) { $pdo->rollBack(); json_error('You already have a reservation at this time.', 409); }
 
-echo json_encode(['success' => true, 'ref_code' => $refCode]);
+    $s = $pdo->prepare('SELECT COALESCE(SUM(seats),0) FROM tables WHERE restaurant_id = ?');
+    $s->execute([$restaurantId]);
+    $capacity = (int)$s->fetchColumn();
+
+    if ($capacity > 0) {
+        $s = $pdo->prepare("SELECT COALESCE(SUM(guests),0) FROM reservations
+            WHERE restaurant_id = ? AND date = ? AND status IN ('pending','upcoming') AND start_hour < ? AND end_hour > ?");
+        $s->execute([$restaurantId, $dateStr, $end, $start]);
+        if ((int)$s->fetchColumn() + $guests > $capacity) {
+            $pdo->rollBack();
+            json_error('Sorry, this time slot is fully booked. Please choose another.', 409);
+        }
+    }
+
+    $s = $pdo->prepare("INSERT INTO reservations
+        (ref_code, user_id, restaurant_id, date, start_hour, end_hour, guests, seating, notes, status)
+        VALUES (?,?,?,?,?,?,?,?,?, 'pending')");
+    $s->execute(['TMP' . bin2hex(random_bytes(6)), $uid, $restaurantId, $dateStr, $start, $end,
+                 $guests, $seating, $notes !== '' ? $notes : null]);
+    $id  = (int)$pdo->lastInsertId();
+    $ref = sprintf('RSV-%03d', $id);
+    $pdo->prepare('UPDATE reservations SET ref_code = ? WHERE id = ?')->execute([$ref, $id]);
+
+    $pdo->commit();
+    json_out(['success' => true, 'ref_code' => $ref, 'reservation_id' => $id, 'status' => 'pending']);
+} catch (Throwable $e) {
+    if ($pdo->inTransaction()) $pdo->rollBack();
+    json_error('Server error while saving reservation.', 500);
+}

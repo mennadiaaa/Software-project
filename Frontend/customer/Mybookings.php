@@ -7,6 +7,10 @@
     <link rel="stylesheet" href="../styles/customer.css">
     <link rel="stylesheet" href="../styles/myBookings.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <style>
+        /* badge for requests that are waiting for the restaurant */
+        .badge.badge-pending { background: #fff4d6; color: #8a6100; }
+    </style>
 </head>
 <body>
 
@@ -29,8 +33,10 @@
 
             <div class="filters" id="bk-filters">
                 <button type="button" class="filter-btn active" data-filter="all">All</button>
-                <button type="button" class="filter-btn" data-filter="upcoming">Upcoming</button>
+                <button type="button" class="filter-btn" data-filter="pending">Waiting</button>
+                <button type="button" class="filter-btn" data-filter="upcoming">Accepted</button>
                 <button type="button" class="filter-btn" data-filter="past">Past</button>
+                <button type="button" class="filter-btn" data-filter="declined">Declined</button>
                 <button type="button" class="filter-btn" data-filter="cancelled">Cancelled</button>
             </div>
 

@@ -264,9 +264,9 @@
       var data = await res.json();
 
       if (!res.ok || !data.success) {
-        toast(data.error || 'Could not confirm reservation. Please sign in first.', 'error');
+        toast(data.error || 'Could not send your request. Please sign in first.', 'error');
         btnNext.disabled = false;
-        btnNext.textContent = 'Confirm reservation';
+        btnNext.textContent = 'Send request';
         return;
       }
 
@@ -325,7 +325,7 @@
     if (step === 4) renderReview();
 
     $('btn-back').hidden = step === 1;
-    $('btn-next').textContent = step === STEP_COUNT ? 'Confirm reservation' : 'Continue';
+    $('btn-next').textContent = step === STEP_COUNT ? 'Send request' : 'Continue';
     $('btn-next').className = 'btn ' + (step === STEP_COUNT ? 'btn-gold' : 'btn-primary');
   }
 

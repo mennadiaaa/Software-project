@@ -109,10 +109,10 @@
             </section>
 
             <section class="res-panel res-thanks" id="panel-done" hidden>
-                <div class="thanks-icon"><i class="fa-solid fa-check"></i></div>
-                <h3 class="thanks-title">Thank you, <span id="thanks-name"></span>!</h3>
-                <p class="thanks-text">Your reservation at <strong id="thanks-rest"></strong> is confirmed.<br>
-                    We look forward to welcoming you on <strong id="thanks-when"></strong>.</p>
+                <div class="thanks-icon"><i class="fa-regular fa-clock"></i></div>
+                <h3 class="thanks-title">Request sent, <span id="thanks-name"></span>!</h3>
+                <p class="thanks-text">Your reservation request at <strong id="thanks-rest"></strong> has been sent.<br>
+                    It is <strong>waiting for the restaurant to accept it</strong>. Requested time: <strong id="thanks-when"></strong>.</p>
                 <p class="thanks-ref">Reference <strong id="thanks-ref"></strong></p>
                 <div class="thanks-actions">
                     <a href="allRestaurants.php" class="btn btn-ghost">View restaurants</a>
