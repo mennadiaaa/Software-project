@@ -30,7 +30,15 @@ if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
     echo json_encode(['success' => false, 'error' => 'Invalid email address']);
     exit;
 }
-
+if (strlen($password) < 8
+    || !preg_match('/[A-Z]/', $password)
+    || !preg_match('/[a-z]/', $password)
+    || !preg_match('/[0-9]/', $password)
+    || !preg_match('/[^A-Za-z0-9]/', $password)) {
+    http_response_code(400);
+    echo json_encode(['success' => false, 'error' => 'Password must be at least 8 characters and include an uppercase letter, a lowercase letter, a number, and a special character.']);
+    exit;
+}
 require_once '../../db/connection.php';
 $pdo = getDB();
 
@@ -42,7 +50,7 @@ if ($stmt->fetch()) {
     exit;
 }
 
-$hash = md5($password);
+$hash = password_hash($password, PASSWORD_DEFAULT);
 $stmt = $pdo->prepare(
     'INSERT INTO users (first_name, last_name, email, password_hash, role) VALUES (?, ?, ?, ?, ?)'
 );
