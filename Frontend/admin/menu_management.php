@@ -1,4 +1,8 @@
 <?php
+require_once __DIR__ . '/../../includes/auth_guard.php';
+require_role('admin');
+?>
+<?php
 // Determine current restaurant selection from query string (fallback handled in JS)
 $initial_restaurant = isset($_GET['restaurant_id']) ? (int)$_GET['restaurant_id'] : 0;
 ?>

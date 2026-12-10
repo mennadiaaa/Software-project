@@ -18,5 +18,4 @@ session_destroy();
 
 echo json_encode(['success' => true]);
 
-header('Location: /Frontend/auth/login.php');
-exit;
+

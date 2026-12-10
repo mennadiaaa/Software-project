@@ -65,7 +65,7 @@ $page = basename($_SERVER['PHP_SELF']);
                 <span class="staff-branch"><i class="fa-solid fa-utensils"></i> <?= htmlspecialchars($assigned_restaurant) ?></span>
             </div>
         </a>
-        <a href="../auth/login.php" class="logout-btn"
+        <a href="../auth/logout.php" class="logout-btn"
            onclick="if (confirm('Log out?')) { localStorage.removeItem('savoure_current_user'); return true; } return false;">
             <i class="fa-solid fa-right-from-bracket"></i> Logout
         </a>

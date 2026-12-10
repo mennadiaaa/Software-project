@@ -1,4 +1,8 @@
 <?php
+require_once __DIR__ . '/../../includes/auth_guard.php';
+require_role('admin');
+?>
+<?php
 require_once __DIR__ . '/../../includes/session_user.php';
 
 $loggedInUser = savoure_get_logged_in_user();
