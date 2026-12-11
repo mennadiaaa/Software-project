@@ -4,15 +4,30 @@ let currentCuisineFilter = 'all';
 let currentSearchQuery = '';
 let cachedRestaurants = [];
 let cachedUsers = [];
+let cachedStats = null;          // from restaurants/stats.php (null if unavailable)
+let editingRestaurantId = null;  // null = "add" mode, number = "edit" mode
+
+const API_BASE = '/Software-project/Backend/api';
+const MENU_PAGE = 'menu_management.php';
+
+// Accepts either a plain array or { users: [...] } / { data: [...] }
+function asArray(data, key) {
+    if (Array.isArray(data)) return data;
+    if (data && Array.isArray(data[key])) return data[key];
+    if (data && Array.isArray(data.data)) return data.data;
+    return [];
+}
 
 async function fetchRestaurantsAndUsers() {
     try {
-        const [restRes, usersRes] = await Promise.all([
-            fetch('/Software-project/Backend/api/restaurants/index.php', { credentials: 'same-origin' }),
-            fetch('/Software-project/Backend/api/users/index.php?role=staff', { credentials: 'same-origin' })
+        const [restRes, usersRes, statsRes] = await Promise.all([
+            fetch(`${API_BASE}/restaurants/index.php`, { credentials: 'same-origin' }),
+            fetch(`${API_BASE}/users/index.php?role=staff`, { credentials: 'same-origin' }),
+            fetch(`${API_BASE}/restaurants/stats.php`, { credentials: 'same-origin' }).catch(() => null)
         ]);
-        cachedRestaurants = restRes.ok ? await restRes.json() : [];
-        cachedUsers = usersRes.ok ? await usersRes.json() : [];
+        cachedRestaurants = restRes.ok ? asArray(await restRes.json(), 'restaurants') : [];
+        cachedUsers = usersRes.ok ? asArray(await usersRes.json().catch(() => []), 'users') : [];
+        cachedStats = statsRes && statsRes.ok ? await statsRes.json().catch(() => null) : null;
     } catch (e) {
         console.error('Error fetching restaurants:', e);
         showToast('Could not load restaurants from database.', 'error');
@@ -27,9 +42,11 @@ function updateRestaurantStats(restaurants, staffUsers) {
     const categories = new Set(restaurants.map(r => r.category).filter(Boolean));
     const assignedStaffCount = staffUsers.filter(u => u.assigned_restaurant).length;
 
-    if (totalEl) totalEl.textContent = restaurants.length;
+    // Prefer the server's numbers; fall back to counting on the client.
+    const s = cachedStats && cachedStats.success ? cachedStats : null;
+    if (totalEl) totalEl.textContent = s ? s.total_restaurants : restaurants.length;
     if (cuisinesEl) cuisinesEl.textContent = categories.size;
-    if (staffEl) staffEl.textContent = assignedStaffCount;
+    if (staffEl) staffEl.textContent = s ? s.assigned_staff : assignedStaffCount;
 }
 
 async function renderRestaurants(refetch = true) {
@@ -70,7 +87,12 @@ async function renderRestaurants(refetch = true) {
 
     filtered.forEach(r => {
         const assignedStaff = users.filter(u => u.assigned_restaurant === r.name);
-        const staffCountText = assignedStaff.length === 1 ? '1 Staff Member' : `${assignedStaff.length} Staff Members`;
+        const counts = (cachedStats && cachedStats.per_restaurant && cachedStats.per_restaurant[r.id]) || null;
+        const staffCount = counts ? counts.staff : assignedStaff.length;
+        const staffCountText = staffCount === 1 ? '1 Staff Member' : `${staffCount} Staff Members`;
+        const menuText = counts
+            ? `${counts.sections} section${counts.sections === 1 ? '' : 's'} · ${counts.items} dish${counts.items === 1 ? '' : 'es'}`
+            : '';
         const staffNamesText = assignedStaff.length > 0
             ? assignedStaff.map(s => `${s.first_name} ${s.last_name}`).join(', ')
             : 'No staff assigned yet';
@@ -79,7 +101,7 @@ async function renderRestaurants(refetch = true) {
         card.className = 'admin-rest-card';
         card.innerHTML = `
             <div class="admin-rest-img-wrap">
-                <img src="${escapeHtml(r.image_url || DEFAULT_FALLBACK_IMAGE)}" alt="${escapeHtml(r.name)}" class="admin-rest-img" onerror="this.src='${DEFAULT_FALLBACK_IMAGE}'">
+                <img src="${escapeHtml(r.image_url || DEFAULT_FALLBACK_IMAGE)}" alt="${escapeHtml(r.name)}" class="admin-rest-img" onerror="this.onerror=null;this.src='${DEFAULT_FALLBACK_IMAGE}'">
                 <span class="admin-rest-badge">${escapeHtml(r.category || r.cuisine)}</span>
             </div>
             <div class="admin-rest-body">
@@ -93,9 +115,16 @@ async function renderRestaurants(refetch = true) {
                     <div><i class="fa-solid fa-location-dot"></i> ${escapeHtml(r.address || 'Cairo')}</div>
                     <div><i class="fa-solid fa-clock"></i> ${escapeHtml(r.hours || '12:00 PM - 12:00 AM')}</div>
                     <div><i class="fa-solid fa-users"></i> <strong>${staffCountText}</strong> (${escapeHtml(staffNamesText)})</div>
+                    ${menuText ? `<div><i class="fa-solid fa-book-open"></i> ${menuText}</div>` : ''}
                 </div>
                 <div class="admin-rest-actions">
-                    <button type="button" class="btn btn-danger btn-sm" onclick="handleDeleteRestaurant(${r.id}, '${escapeHtml(r.name)}')">
+                    <a class="btn btn-primary btn-sm" href="${MENU_PAGE}?restaurant_id=${r.id}">
+                        <i class="fa-solid fa-book-open"></i> Menu
+                    </a>
+                    <button type="button" class="btn btn-ghost btn-sm" onclick="openEditRestaurantModal(${r.id})">
+                        <i class="fa-solid fa-pen"></i> Edit
+                    </button>
+                    <button type="button" class="btn btn-danger btn-sm" onclick="handleDeleteRestaurant(${r.id})">
                         <i class="fa-solid fa-trash-can"></i> Remove
                     </button>
                 </div>
@@ -121,12 +150,17 @@ async function handleAddRestaurantSubmit(event) {
         return;
     }
 
+    const isEdit = editingRestaurantId !== null;
+    const submitBtn = event.target.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
+
     try {
-        const res = await fetch('/Software-project/Backend/api/restaurants/create.php', {
+        const res = await fetch(`${API_BASE}/restaurants/${isEdit ? 'update' : 'create'}.php`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             credentials: 'same-origin',
             body: JSON.stringify({
+                ...(isEdit ? { id: editingRestaurantId } : {}),
                 name,
                 cuisine,
                 category: category || 'International',
@@ -136,34 +170,44 @@ async function handleAddRestaurantSubmit(event) {
                 image_url
             })
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.success) {
-            showToast(data.error || 'Could not create restaurant.', 'error');
+            // update.php answers 404 "no changes made" when nothing was edited
+            if (isEdit && /no changes/i.test(data.error || '')) {
+                closeAddRestaurantModal();
+                showToast('No changes to save.', 'success');
+                return;
+            }
+            showToast(data.error || `Could not ${isEdit ? 'update' : 'create'} restaurant.`, 'error');
             return;
         }
 
         document.getElementById('add-restaurant-form').reset();
         closeAddRestaurantModal();
         await renderRestaurants(true);
-        showToast(`Restaurant "${name}" created successfully!`, 'success');
+        showToast(isEdit ? `Restaurant "${name}" updated.` : `Restaurant "${name}" created successfully!`, 'success');
     } catch (e) {
-        showToast('Network error creating restaurant.', 'error');
+        showToast(`Network error ${isEdit ? 'updating' : 'creating'} restaurant.`, 'error');
+    } finally {
+        if (submitBtn) submitBtn.disabled = false;
     }
 }
 
-async function handleDeleteRestaurant(restId, restName) {
-    if (!confirm(`Are you sure you want to delete "${restName}"? Any assigned staff will become unassigned.`)) {
+async function handleDeleteRestaurant(restId) {
+    const rest = cachedRestaurants.find(r => r.id === restId);
+    const restName = rest ? rest.name : 'this restaurant';
+    if (!confirm(`Are you sure you want to delete "${restName}"? Its menu, tables, reservations and orders will be deleted, and any assigned staff will become unassigned.`)) {
         return;
     }
 
     try {
-        const res = await fetch('/Software-project/Backend/api/restaurants/delete.php', {
+        const res = await fetch(`${API_BASE}/restaurants/delete.php`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             credentials: 'same-origin',
             body: JSON.stringify({ id: restId })
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.success) {
             showToast(data.error || 'Could not delete restaurant.', 'error');
             return;
@@ -175,7 +219,38 @@ async function handleDeleteRestaurant(restId, restName) {
     }
 }
 
+function setRestaurantModalMode(isEdit) {
+    const modal = document.getElementById('add-restaurant-modal');
+    if (!modal) return;
+    const title = modal.querySelector('.modal-title');
+    const submit = modal.querySelector('button[type="submit"]');
+    if (title) title.textContent = isEdit ? 'Edit Restaurant' : 'Register New Restaurant';
+    if (submit) submit.innerHTML = isEdit
+        ? '<i class="fa-solid fa-check"></i> Save Changes'
+        : '<i class="fa-solid fa-check"></i> Add Restaurant';
+}
+
 function openAddRestaurantModal() {
+    editingRestaurantId = null;
+    const form = document.getElementById('add-restaurant-form');
+    if (form) form.reset();
+    setRestaurantModalMode(false);
+    const modal = document.getElementById('add-restaurant-modal');
+    if (modal) modal.classList.add('open');
+}
+
+function openEditRestaurantModal(restId) {
+    const r = cachedRestaurants.find(x => x.id === restId);
+    if (!r) return;
+    editingRestaurantId = restId;
+    document.getElementById('rest-name').value     = r.name || '';
+    document.getElementById('rest-cuisine').value  = r.cuisine || '';
+    document.getElementById('rest-category').value = r.category || 'International';
+    document.getElementById('rest-address').value  = r.address || '';
+    document.getElementById('rest-hours').value    = r.hours || '';
+    document.getElementById('rest-image').value    = r.image_url || '';
+    document.getElementById('rest-desc').value     = r.description || '';
+    setRestaurantModalMode(true);
     const modal = document.getElementById('add-restaurant-modal');
     if (modal) modal.classList.add('open');
 }
@@ -183,6 +258,7 @@ function openAddRestaurantModal() {
 function closeAddRestaurantModal() {
     const modal = document.getElementById('add-restaurant-modal');
     if (modal) modal.classList.remove('open');
+    editingRestaurantId = null;
 }
 
 function filterRestaurantsByCuisine(category, btnElement) {
@@ -252,4 +328,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (e.target === modal) closeAddRestaurantModal();
         });
     }
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeAddRestaurantModal();
+    });
 });

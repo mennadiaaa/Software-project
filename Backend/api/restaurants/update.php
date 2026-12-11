@@ -37,9 +37,14 @@ if ($id <= 0 || !$name) {
     exit;
 }
 
-$allowed_categories = ['Egyptian', 'French', 'International'];
-if (!in_array($category, $allowed_categories)) {
-    $category = 'International';
+// Any category is allowed now (the customer sidebar picks new ones up automatically).
+// Normalise spacing/casing so "italian" and "Italian " don't become two categories.
+$category = preg_replace('/\s+/', ' ', $category);
+$category = $category === '' ? 'International' : mb_convert_case($category, MB_CASE_TITLE, 'UTF-8');
+if (mb_strlen($category) > 100) {
+    http_response_code(400);
+    echo json_encode(['success' => false, 'error' => 'Category is too long (max 100 characters)']);
+    exit;
 }
 
 require_once '../../db/connection.php';

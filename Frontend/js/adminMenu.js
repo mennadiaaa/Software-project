@@ -19,9 +19,17 @@ function esc(s) {
 function fmtPrice(p) {
     return Number(p).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 }
+// Seed data uses a few names that don't exist in Font Awesome Free 6 — mapped for display only.
+const ICON_ALIASES = { 'cake': 'cake-candles', 'magic': 'wand-magic-sparkles', 'soup': 'bowl-food', 'chef-hat': 'kitchen-set' };
 function iconClass(icon) {
-    const clean = String(icon || '').replace(/^fa-solid\s+/, '').replace(/^fa-/, '').trim();
-    return clean ? `fa-solid fa-${clean}` : 'fa-solid fa-utensils';
+    let clean = String(icon || '').replace(/^fa-(solid|regular)\s+/, '').replace(/^fa-/, '').trim().toLowerCase();
+    if (!/^[a-z0-9-]+$/.test(clean)) clean = '';
+    return clean ? `fa-solid fa-${ICON_ALIASES[clean] || clean}` : 'fa-solid fa-utensils';
+}
+function setRestaurantInUrl(id) {
+    const url = new URL(window.location.href);
+    url.searchParams.set('restaurant_id', id);
+    history.replaceState(null, '', url);
 }
 function showToast(msg, type = 'success') {
     let zone = document.querySelector('.toast-zone');
@@ -56,12 +64,18 @@ async function loadRestaurants() {
     const list = await apiGet('/restaurants/index.php');
     state.restaurants = list || [];
     if (!state.restaurants.length) {
+        const picker = document.getElementById('rest-picker');
+        picker.innerHTML = '<option value="">No restaurants yet</option>';
+        picker.disabled = true;
+        document.getElementById('sections-list').innerHTML =
+            `<div class="empty-panel"><i class="fa-solid fa-store"></i><p>Add a restaurant first.</p></div>`;
         showToast('No restaurants found. Create one first.', 'error');
         return;
     }
     const wanted = Number(window.SAVOURE_INITIAL_RESTAURANT) || 0;
     const found = state.restaurants.some(r => r.id === wanted);
     state.restaurantId = found ? wanted : state.restaurants[0].id;
+    setRestaurantInUrl(state.restaurantId);
 
     const picker = document.getElementById('rest-picker');
     picker.innerHTML = state.restaurants
@@ -70,12 +84,13 @@ async function loadRestaurants() {
     picker.addEventListener('change', async (e) => {
         state.restaurantId = Number(e.target.value);
         state.activeSectionId = null;
-        await loadMenu();
+        setRestaurantInUrl(state.restaurantId);
+        try { await loadMenu(); } catch (err) { showToast(err.message, 'error'); }
     });
 }
 
 async function loadMenu() {
-    const data = await apiGet(`/menu/admin_list.php?restaurant_id=${state.restaurantId}`);
+    const data = await apiGet(`/menu/menu_get.php?restaurant_id=${state.restaurantId}`);
     state.sections = data.sections || [];
     if (state.activeSectionId && !state.sections.some(s => s.id === state.activeSectionId)) {
         state.activeSectionId = null;
@@ -178,8 +193,8 @@ function renderItems() {
             <div class="item-actions">
                 <button type="button" class="item-reorder-btn" title="Move up" data-action="up" ${i === 0 ? 'disabled' : ''}><i class="fa-solid fa-arrow-up"></i></button>
                 <button type="button" class="item-reorder-btn" title="Move down" data-action="down" ${i === section.items.length - 1 ? 'disabled' : ''}><i class="fa-solid fa-arrow-down"></i></button>
-                <button type="button" class="sec-btn" title="Edit" data-action="edit"><i class="fa-solid fa-pen"></i></button>
-                <button type="button" class="sec-btn danger" title="Delete" data-action="delete"><i class="fa-solid fa-trash-can"></i></button>
+                <button type="button" class="item-reorder-btn" title="Edit" data-action="edit"><i class="fa-solid fa-pen"></i></button>
+                <button type="button" class="item-reorder-btn" title="Delete" data-action="delete"><i class="fa-solid fa-trash-can"></i></button>
             </div>
         </div>
     `).join('');
@@ -227,6 +242,8 @@ async function submitSection(e) {
     const icon = document.getElementById('sec-icon').value.trim();
     if (!name) return showToast('Section name is required.', 'error');
 
+    const btn = document.getElementById('section-submit-btn');
+    btn.disabled = true;
     try {
         if (state.editingSectionId === null) {
             await apiPost('/menu/sections_create.php', { restaurant_id: state.restaurantId, name, icon });
@@ -239,6 +256,8 @@ async function submitSection(e) {
         await loadMenu();
     } catch (err) {
         showToast(err.message, 'error');
+    } finally {
+        btn.disabled = false;
     }
 }
 
@@ -296,7 +315,7 @@ function openItemModal(id = null) {
         document.getElementById('item-name').value = it.name;
         document.getElementById('item-desc').value = it.description || '';
         document.getElementById('item-price').value = it.price;
-        document.getElementById('item-avail').value = String(it.is_available);
+        document.getElementById('item-avail').value = it.is_available ? '1' : '0';
     } else {
         document.getElementById('item-form').reset();
         document.getElementById('item-avail').value = '1';
@@ -319,6 +338,8 @@ async function submitItem(e) {
     if (!name) return showToast('Item name is required.', 'error');
     if (!price || Number(price) <= 0) return showToast('Price must be greater than 0.', 'error');
 
+    const btn = document.getElementById('item-submit-btn');
+    btn.disabled = true;
     try {
         if (state.editingItemId === null) {
             await apiPost('/menu/items_create.php', {
@@ -337,6 +358,8 @@ async function submitItem(e) {
         await loadMenu();
     } catch (err) {
         showToast(err.message, 'error');
+    } finally {
+        btn.disabled = false;
     }
 }
 
@@ -398,6 +421,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('item-form').addEventListener('submit', submitItem);
     document.getElementById('section-modal').addEventListener('click', e => { if (e.target.id === 'section-modal') closeSectionModal(); });
     document.getElementById('item-modal').addEventListener('click', e => { if (e.target.id === 'item-modal') closeItemModal(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeSectionModal(); closeItemModal(); } });
 
     try {
         await loadRestaurants();

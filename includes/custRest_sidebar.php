@@ -14,7 +14,7 @@ $current_customer = [
 $page = basename($_SERVER['PHP_SELF']); 
 $category = $_GET['category'] ?? 'all';
 
-$is_restaurant_active = in_array($page, ['allRestaurants.php', 'internationalRestaurants.php', 'frenchRestaurants.php', 'egyptianRestaurants.php']);
+$is_restaurant_active = in_array($page, ['allRestaurants.php', 'internationalRestaurants.php', 'frenchRestaurants.php', 'egyptianRestaurants.php', 'categoryRestaurants.php']);
 $customer_param = '?customer=' . urlencode($customer_id);
 ?>
 <aside class="sidebar">
@@ -40,21 +40,7 @@ $customer_param = '?customer=' . urlencode($customer_id);
                 Restaurants
                 <span class="chevron"><i class="fa-solid fa-chevron-down"></i></span>
             </button>
-            <div class="nav-submenu">
-                <a href="allRestaurants.php<?= $customer_param ?>" class="sub-link <?= ($page === 'allRestaurants.php') ? 'active' : '' ?>">
-                    All Restaurants
-                </a>
-                <a href="internationalRestaurants.php<?= $customer_param ?>" class="sub-link <?= ($page === 'internationalRestaurants.php') ? 'active' : '' ?>">
-                    International
-                </a>
-                <a href="frenchRestaurants.php<?= $customer_param ?>" class="sub-link <?= ($page === 'frenchRestaurants.php') ? 'active' : '' ?>">
-                     🇫🇷 French
-                </a>
-                
-                <a href="egyptianRestaurants.php<?= $customer_param ?>" class="sub-link <?= ($page === 'egyptianRestaurants.php') ? 'active' : '' ?>">
-                    🇪🇬 Egyptian
-                </a>
-            </div>
+            <?php include __DIR__ . '/restaurant_categories_nav.php'; ?>
         </div>
 
         <a href="Mybookings.php<?= $customer_param ?>" class="nav-link <?= $page === 'Mybookings.php' ? 'active' : '' ?>">

@@ -10,6 +10,18 @@ if (session_status() === PHP_SESSION_NONE) {
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
+/* Any uncaught error (e.g. a failed query) becomes a clean JSON 500
+   instead of an HTML error page that the admin JS can't read. */
+set_exception_handler(function (Throwable $e) {
+    error_log('[savoure api] ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
+    if (!headers_sent()) {
+        http_response_code(500);
+        header('Content-Type: application/json; charset=utf-8');
+    }
+    echo json_encode(['success' => false, 'error' => 'Internal server error']);
+    exit;
+});
+
 function json_out($data, int $code = 200): void {
     http_response_code($code);
     echo json_encode($data, JSON_UNESCAPED_UNICODE);
@@ -21,7 +33,13 @@ function json_error(string $message, int $code = 400): void {
 }
 
 function require_method(string $method): void {
-    if ($_SERVER['REQUEST_METHOD'] !== $method) {
+    $actual = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+    if ($actual === 'OPTIONS') {          // CORS preflight
+        http_response_code(204);
+        exit;
+    }
+    if ($actual !== strtoupper($method)) {
+        header('Allow: ' . strtoupper($method));
         json_error('Method not allowed', 405);
     }
 }

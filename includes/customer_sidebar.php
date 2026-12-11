@@ -14,6 +14,7 @@ $current_customer = [
 $page = basename($_SERVER['PHP_SELF']); 
 $category = $_GET['category'] ?? 'all';
 $customer_param = '?customer=' . urlencode($customer_id);
+$is_restaurant_active = in_array($page, ['allRestaurants.php', 'internationalRestaurants.php', 'frenchRestaurants.php', 'egyptianRestaurants.php', 'categoryRestaurants.php']);
 ?>
 <aside class="sidebar">
     <div class="brand">
@@ -32,29 +33,13 @@ $customer_param = '?customer=' . urlencode($customer_id);
             Dashboard
         </a>
 
-        <div class="nav-group <?= $page === 'restaurants.php' ? 'open' : '' ?>">
-            <button type="button" class="nav-link dropdown-toggle <?= $page === 'restaurants.php' ? 'active' : '' ?>" onclick="toggleDropdown(this)">
+        <div class="nav-group <?= $is_restaurant_active ? 'open' : '' ?>">
+            <button type="button" class="nav-link dropdown-toggle <?= $is_restaurant_active ? 'active' : '' ?>" onclick="toggleDropdown(this)">
                 <span class="icon"><i class="fa-solid fa-utensils"></i></span>
                 Restaurants
                 <span class="chevron"><i class="fa-solid fa-chevron-down"></i></span>
             </button>
-            <!-- <div class="nav-submenu">
-                <a href="restaurants.php<?= $customer_param ?>&category=all" class="sub-link <?= ($page === 'restaurants.php' &&$category === 'all') ? 'active' : '' ?>">
-                    All Restaurants
-                </a>
-                <a href="restaurants.php<?= $customer_param ?>&category=egyptian" class="sub-link <?= ($page === 'restaurants.php' &&$category === 'egyptian') ? 'active' : '' ?>">
-                    🇪🇬 Egyptian
-                </a>
-                <a href="restaurants.php<?= $customer_param ?>&category=thai" class="sub-link <?= ($page === 'restaurants.php' &&$category === 'thai') ? 'active' : '' ?>">
-                    🇹🇭 Thai
-                </a>
-                <a href="restaurants.php<?= $customer_param ?>&category=indian" class="sub-link <?= ($page === 'restaurants.php' &&$category === 'indian') ? 'active' : '' ?>">
-                    🇮🇳 Indian
-                </a>
-                <a href="restaurants.php<?= $customer_param ?>&category=chinese" class="sub-link <?= ($page === 'restaurants.php' &&$category === 'chinese') ? 'active' : '' ?>">
-                    🇨🇳 Chinese
-                </a> 
-            </div> -->
+            <?php include __DIR__ . '/restaurant_categories_nav.php'; ?>
         </div>
 
         <a href="Mybookings.php<?= $customer_param ?>" class="nav-link <?= $page === 'Mybookings.php' ? 'active' : '' ?>">
