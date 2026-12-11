@@ -33,6 +33,38 @@ document.querySelectorAll('.toggle-password').forEach(btn => {
   });
 });
 
+const termsCheckbox = document.getElementById('terms');
+const termsBackdrop = document.getElementById('terms-backdrop');
+const openTermsBtn  = document.getElementById('open-terms');
+const closeTermsBtn = document.getElementById('close-terms');
+const acceptTermsBtn = document.getElementById('accept-terms-btn');
+
+function openTermsModal() {
+  if (termsBackdrop) termsBackdrop.classList.add('open');
+}
+function closeTermsModal() {
+  if (termsBackdrop) termsBackdrop.classList.remove('open');
+}
+
+if (openTermsBtn) openTermsBtn.addEventListener('click', openTermsModal);
+if (closeTermsBtn) closeTermsBtn.addEventListener('click', closeTermsModal);
+if (acceptTermsBtn) {
+  acceptTermsBtn.addEventListener('click', () => {
+    if (termsCheckbox) termsCheckbox.checked = true;
+    closeTermsModal();
+  });
+}
+if (termsBackdrop) {
+  termsBackdrop.addEventListener('click', (e) => {
+    if (e.target === termsBackdrop) closeTermsModal();
+  });
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && termsBackdrop && termsBackdrop.classList.contains('open')) {
+    closeTermsModal();
+  }
+});
+
 document.getElementById('signup-form').addEventListener('submit', async (e) => {
   e.preventDefault();
 
@@ -44,6 +76,7 @@ document.getElementById('signup-form').addEventListener('submit', async (e) => {
   const email     = document.getElementById('email').value.trim();
   const password  = pwInput.value;
   const confirm   = document.getElementById('confirm').value;
+  const termsAccepted = termsCheckbox ? termsCheckbox.checked : false;
 
   if (!rules.every(r => r.test(password))) {
     errorEl.textContent = 'Please meet all the password requirements.';
@@ -55,12 +88,17 @@ document.getElementById('signup-form').addEventListener('submit', async (e) => {
     return;
   }
 
+  if (!termsAccepted) {
+    errorEl.textContent = 'You must accept the Terms and Conditions to sign up.';
+    return;
+  }
+
   try {
     const res = await fetch('../../Backend/api/auth/signup.php', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'same-origin',
-      body: JSON.stringify({ firstName, lastName, email, password }),
+      body: JSON.stringify({ firstName, lastName, email, password, termsAccepted }),
     });
 
     const data = await res.json();

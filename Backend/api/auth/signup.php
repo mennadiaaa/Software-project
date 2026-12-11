@@ -13,15 +13,22 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-$input     = json_decode(file_get_contents('php://input'), true);
-$firstName = trim($input['firstName'] ?? '');
-$lastName  = trim($input['lastName']  ?? '');
-$email     = trim($input['email']     ?? '');
-$password  = $input['password'] ?? '';
+$input         = json_decode(file_get_contents('php://input'), true);
+$firstName     = trim($input['firstName'] ?? '');
+$lastName      = trim($input['lastName']  ?? '');
+$email         = trim($input['email']     ?? '');
+$password      = $input['password'] ?? '';
+$termsAccepted = ($input['termsAccepted'] ?? false) === true;
 
 if (!$firstName || !$lastName || !$email || !$password) {
     http_response_code(400);
     echo json_encode(['success' => false, 'error' => 'All fields are required']);
+    exit;
+}
+
+if (!$termsAccepted) {
+    http_response_code(400);
+    echo json_encode(['success' => false, 'error' => 'You must accept the Terms and Conditions']);
     exit;
 }
 
