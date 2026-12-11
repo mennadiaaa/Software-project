@@ -213,5 +213,7 @@ $form = [
 <script>
     window.SAVOURE_ADMIN = <?= json_encode($admin_id) ?>;
 </script>
+<script src="../js/passwordToggle.js"></script>
+<script src="../js/passwordRules.js"></script>
 </body>
 </html>

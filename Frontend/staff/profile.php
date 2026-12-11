@@ -294,5 +294,6 @@ $page = basename($_SERVER['PHP_SELF']);
         </div>
     </div>
 </div>
+<script src="../js/passwordToggle.js"></script>
 </body>
 </html>

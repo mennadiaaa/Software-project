@@ -62,6 +62,15 @@ function savoure_update_logged_in_profile(int $userId, string $fullName, string 
     if ($email === '')    $errors[] = 'Email is required.';
     elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) $errors[] = 'Invalid email address.';
     if ($password !== '' && $password !== $password2) $errors[] = 'Passwords do not match.';
+    if ($password !== '' && (
+        strlen($password) < 8
+        || !preg_match('/[A-Z]/', $password)
+        || !preg_match('/[a-z]/', $password)
+        || !preg_match('/[0-9]/', $password)
+        || !preg_match('/[^A-Za-z0-9]/', $password)
+    )) {
+        $errors[] = 'Password must be at least 8 characters and include an uppercase letter, a lowercase letter, a number, and a special character.';
+    }
 
     if (!empty($errors)) {
         return $errors;
