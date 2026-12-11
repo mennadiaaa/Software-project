@@ -19,7 +19,6 @@ $errors = [];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $name  = trim($_POST['name']  ?? '');
     $email = trim($_POST['email'] ?? '');
-    $phone = trim($_POST['phone'] ?? '');
     $pass  = $_POST['password']   ?? '';
     $pass2 = $_POST['password2']  ?? '';
 
@@ -41,7 +40,6 @@ $current_admin = [
 $form = [
     'name'  => $_POST['name']  ?? $loggedInUser['name'],
     'email' => $_POST['email'] ?? $loggedInUser['email'],
-    'phone' => $_POST['phone'] ?? '',
 ];
 ?>
 <!DOCTYPE html>
@@ -186,13 +184,6 @@ $form = [
                             <input type="email" id="email" name="email"
                                    value="<?= htmlspecialchars($form['email']) ?>"
                                    placeholder="you@example.com">
-                        </div>
-
-                        <div class="form-group">
-                            <label for="phone">Phone Number</label>
-                            <input type="tel" id="phone" name="phone"
-                                   value="<?= htmlspecialchars($form['phone']) ?>"
-                                   placeholder="+20 1XX XXX XXXX">
                         </div>
 
                         <hr class="divider">

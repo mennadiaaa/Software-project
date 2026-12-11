@@ -15,7 +15,6 @@ $errors = [];
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $name  = trim($_POST['name']  ?? '');
     $email = trim($_POST['email'] ?? '');
-    $phone = trim($_POST['phone'] ?? '');
     $pass  = $_POST['password']   ?? '';
     $pass2 = $_POST['password2']  ?? '';
 
@@ -31,7 +30,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $det = [
     'email'      => $_POST['email'] ?? ($loggedInStaff['email'] ?? ''),
-    'phone'      => $_POST['phone'] ?? '',
     'hired'      => !empty($loggedInStaff['created_at']) ? date('F Y', strtotime($loggedInStaff['created_at'])) : '—',
     'salary'     => '12,500 EGP/mo',
     'shift'      => 'Fri–Tue · 17:00–01:00',
@@ -211,13 +209,6 @@ $page = basename($_SERVER['PHP_SELF']);
                         <input type="email" id="email" name="email"
                                value="<?= htmlspecialchars($det['email']) ?>"
                                placeholder="you@savoure.com">
-                    </div>
-
-                    <div class="form-group">
-                        <label for="phone">Phone Number</label>
-                        <input type="tel" id="phone" name="phone"
-                               value="<?= htmlspecialchars($det['phone']) ?>"
-                               placeholder="+20 1XX XXX XXXX">
                     </div>
 
                     <hr class="divider">
