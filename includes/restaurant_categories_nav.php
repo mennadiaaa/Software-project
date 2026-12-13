@@ -55,8 +55,8 @@ if (!function_exists('savoure_restaurant_categories')) {
     function savoure_category_flag(string $category): string
     {
         $flags = [
-            'egyptian' => '🇪🇬', 'french' => '🇫🇷', 'italian' => '🇮🇹', 'mediterranean' => '🌊',
-            'asian' => '🌏', 'japanese' => '🇯🇵', 'chinese' => '🇨🇳', 'indian' => '🇮🇳',
+            'egyptian' => '🇪🇬', 'french' => '🇫🇷', 'italian' => '🇮🇹',
+             'japanese' => '🇯🇵', 'chinese' => '🇨🇳', 'indian' => '🇮🇳',
             'thai' => '🇹🇭', 'lebanese' => '🇱🇧', 'mexican' => '🇲🇽', 'american' => '🇺🇸',
             'greek' => '🇬🇷', 'spanish' => '🇪🇸', 'turkish' => '🇹🇷', 'korean' => '🇰🇷',
         ];

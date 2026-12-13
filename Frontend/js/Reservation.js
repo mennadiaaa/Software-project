@@ -1,4 +1,3 @@
-/* Savouré — customer reservation flow (Database-backed) */
 (function () {
   'use strict';
 
@@ -9,7 +8,6 @@
     'Egyptian': 'fa-solid fa-wine-glass'
   };
 
-  // 2-hour slots starting at 1 PM (24h start/end)
   var SLOTS = [
     { start: 13, end: 15 }, { start: 15, end: 17 }, { start: 17, end: 19 },
     { start: 19, end: 21 }, { start: 21, end: 23 }
@@ -93,7 +91,6 @@
     }
   }
 
-  /* ---------- Step 1 : restaurants ---------- */
   function renderRestaurants() {
     var grid = $('res-restaurants');
     if (!RESTAURANTS.length) {
@@ -121,7 +118,6 @@
     });
   }
 
-  /* ---------- Step 2 : calendar + slots ---------- */
   function renderCalendar() {
     var first = new Date(view.year, view.month, 1);
     var daysInMonth = new Date(view.year, view.month + 1, 0).getDate();
@@ -186,7 +182,6 @@
     });
   }
 
-  /* ---------- Step 3 : details ---------- */
   function renderGuests() {
     $('guest-count').textContent = state.guests;
     $('guest-label').textContent = state.guests === 1 ? 'guest' : 'guests';
@@ -219,7 +214,6 @@
     });
   }
 
-  /* ---------- Step 4 : review ---------- */
   function row(label, value, muted) {
     return '<div class="sum-row"><dt>' + label + '</dt><dd' + (muted ? ' class="muted"' : '') + '>' + esc(value) + '</dd></div>';
   }
