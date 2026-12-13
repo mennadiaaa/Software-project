@@ -20,7 +20,7 @@ $firstName    = trim($data['firstName']    ?? '');
 $lastName     = trim($data['lastName']     ?? '');
 $email        = trim($data['email']        ?? '');
 $password     = $data['password']          ?? '';
-$role         = $data['role']              ?? 'customer';
+$role         = $data['role']              ?? 'staff';
 $restaurantId = !empty($data['restaurant_id']) ? (int)$data['restaurant_id'] : null;
 
 if (!$firstName || !$lastName || !$email || !$password) {
@@ -41,7 +41,8 @@ if (strlen($password) < 8) {
     exit;
 }
 
-if (!in_array($role, ['admin', 'staff', 'customer'], true)) {
+// Only staff and admin accounts can be added here
+if (!in_array($role, ['admin', 'staff'], true)) {
     http_response_code(400);
     echo json_encode(['error' => 'Invalid role']);
     exit;

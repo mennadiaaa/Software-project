@@ -148,7 +148,6 @@ require_role('admin');
                         <label class="form-label" for="user-role">Account Role</label>
                         <select id="user-role" class="form-control" onchange="handleRoleChange(this.value)">
                             <option value="staff">Staff Member</option>
-                            <option value="customer">Customer</option>
                             <option value="admin">Administrator</option>
                         </select>
                     </div>
