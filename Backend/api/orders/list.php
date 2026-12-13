@@ -1,68 +1,57 @@
 <?php
-header('Content-Type: application/json');
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: GET, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type');
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(200); exit; }
+// GET -> orders for the staff member's restaurant (admins see all)
+//   ?board=1            open orders plus the restaurant name, for the staff page
+//   ?type=, ?status=    same filters as before
+require_once __DIR__ . '/common.php';
+require_method('GET');
 
-session_start();
-if (empty($_SESSION['user_id'])) {
-    http_response_code(401);
-    echo json_encode(['error' => 'Unauthorized']);
-    exit;
-}
+$restaurant = session_role() === 'admin' ? null : staff_restaurant();
 
-require_once '../../db/connection.php';
-$pdo = getDB();
-
-$restaurantId = $_SESSION['restaurant_id'] ?? null;
-if (!$restaurantId && ($_SESSION['role'] ?? '') === 'staff') {
-    $stmt = $pdo->prepare('SELECT restaurant_id FROM staff_assignments WHERE user_id = ? LIMIT 1');
-    $stmt->execute([$_SESSION['user_id']]);
-    $row = $stmt->fetch();
-    $restaurantId = $row['restaurant_id'] ?? null;
-}
-
-$sql = "SELECT o.id, o.restaurant_id, o.table_id, o.user_id, o.type, o.status, o.total, o.pickup_time, o.created_at,
-               t.table_number, CONCAT(u.first_name, ' ', u.last_name) AS customer_name
-        FROM orders o
-        LEFT JOIN tables t ON t.id = o.table_id
-        LEFT JOIN users u ON u.id = o.user_id
-        WHERE 1=1";
+$sql = "SELECT o.id, o.restaurant_id, o.table_id, o.user_id, o.type, o.status, o.total,
+               o.pickup_time, o.created_at, t.table_number,
+               CONCAT(u.first_name, ' ', u.last_name) AS customer_name
+          FROM orders o
+          LEFT JOIN tables t ON t.id = o.table_id
+          LEFT JOIN users u ON u.id = o.user_id
+         WHERE 1=1";
 $params = [];
 
-if ($restaurantId) {
+if ($restaurant) {
     $sql .= ' AND o.restaurant_id = ?';
-    $params[] = $restaurantId;
+    $params[] = $restaurant['id'];
 }
 
-if (!empty($_GET['type'])) {
-    $type = $_GET['type'];
-    if ($type === 'incoming') {
-        $sql .= " AND o.status = 'pending'";
-    } elseif ($type === 'active') {
-        $sql .= " AND o.status IN ('preparing', 'ready')";
-    } elseif (in_array($type, ['dine-in', 'pickup'], true)) {
-        $sql .= ' AND o.type = ?';
-        $params[] = $type;
-    }
+$board = !empty($_GET['board']);
+if ($board) $sql .= " AND o.status IN ('pending', 'preparing', 'ready')";
+
+$type = $_GET['type'] ?? '';
+if ($type === 'incoming') {
+    $sql .= " AND o.status = 'pending'";
+} elseif ($type === 'active') {
+    $sql .= " AND o.status IN ('preparing', 'ready')";
+} elseif (in_array($type, ['dine-in', 'pickup'], true)) {
+    $sql .= ' AND o.type = ?';
+    $params[] = $type;
 }
 
-if (!empty($_GET['status']) && in_array($_GET['status'], ['pending', 'preparing', 'ready', 'served'], true)) {
+$status = $_GET['status'] ?? '';
+if (in_array($status, ['pending', 'preparing', 'ready', 'served', 'declined'], true)) {
     $sql .= ' AND o.status = ?';
-    $params[] = $_GET['status'];
+    $params[] = $status;
 }
 
-$sql .= ' ORDER BY o.created_at DESC';
+// Board: oldest first, so the kitchen works in order
+$sql .= ' ORDER BY o.created_at ' . ($board ? 'ASC, o.id ASC' : 'DESC, o.id DESC');
 
-$stmt = $pdo->prepare($sql);
-$stmt->execute($params);
-$orders = $stmt->fetchAll();
+$st = getDB()->prepare($sql);
+$st->execute($params);
+$orders = $st->fetchAll();
 
-$itemStmt = $pdo->prepare('SELECT id, menu_item_id, name, price, qty FROM order_items WHERE order_id = ?');
+$items = getDB()->prepare('SELECT id, menu_item_id, name, price, qty FROM order_items WHERE order_id = ?');
 foreach ($orders as &$order) {
-    $itemStmt->execute([$order['id']]);
-    $order['items'] = $itemStmt->fetchAll();
+    $items->execute([$order['id']]);
+    $order['items'] = $items->fetchAll();
 }
+unset($order);
 
-echo json_encode($orders);
+json_out($board ? ['restaurant' => $restaurant['name'] ?? 'All restaurants', 'orders' => $orders] : $orders);

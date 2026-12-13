@@ -1,31 +1,19 @@
 <?php
-header('Content-Type: application/json');
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type');
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(200); exit; }
+// POST {order_id, status} -> move one of this restaurant's orders forward
+require_once __DIR__ . '/common.php';
+require_method('POST');
+$restaurant = staff_restaurant();
 
-session_start();
-if (empty($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'staff') {
-    http_response_code(403);
-    echo json_encode(['success' => false, 'error' => 'Unauthorized']);
-    exit;
-}
+$in      = read_json_body();
+$orderId = (int)($in['order_id'] ?? 0);
+$status  = (string)($in['status'] ?? '');
 
-$input   = json_decode(file_get_contents('php://input'), true);
-$orderId = (int)($input['order_id'] ?? 0);
-$status  = $input['status'] ?? '';
+// new status => the status the order must currently have
+$from = ['preparing' => 'pending', 'declined' => 'pending', 'ready' => 'preparing', 'served' => 'ready'];
+if (!$orderId || !isset($from[$status])) json_error('Invalid order_id or status');
 
-if (!$orderId || !in_array($status, ['pending', 'preparing', 'ready', 'served'], true)) {
-    http_response_code(400);
-    echo json_encode(['success' => false, 'error' => 'Invalid order_id or status']);
-    exit;
-}
+$st = getDB()->prepare('UPDATE orders SET status = ? WHERE id = ? AND restaurant_id = ? AND status = ?');
+$st->execute([$status, $orderId, $restaurant['id'], $from[$status]]);
 
-require_once '../../db/connection.php';
-$pdo = getDB();
-
-$stmt = $pdo->prepare('UPDATE orders SET status = ? WHERE id = ?');
-$stmt->execute([$status, $orderId]);
-
-echo json_encode(['success' => true]);
+if ($st->rowCount() === 0) json_error('This order was already updated or is not yours', 409);
+json_out(['success' => true]);

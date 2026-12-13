@@ -23,13 +23,6 @@ require_once __DIR__ . '/../../includes/staff_context.php';
 <div class="shell">
     <?php include __DIR__ . '/../../includes/staff_sidebar.php'; ?>
 
-    <?php
-    $all_tables = $SAVOURE_DATA['tables'];
-    $tables = $all_tables[$assigned_restaurant] ?? $all_tables['The Revolving Restaurant'];
-    $cnt_free = count(array_filter($tables, fn($t) => $t[2] === 'free'));
-    $cnt_reserved = count(array_filter($tables, fn($t) => $t[2] === 'reserved'));
-    $cnt_occupied = count(array_filter($tables, fn($t) => $t[2] === 'occupied'));
-    ?>
 
     <div class="main">
         <header class="topbar">
@@ -38,9 +31,9 @@ require_once __DIR__ . '/../../includes/staff_context.php';
                 <h1 class="page-title">Manage Tables</h1>
             </div>
             <div class="topbar-right">
-                <span class="badge badge-free"><span id="cnt-free"><?= $cnt_free ?></span> Free</span>
-                <span class="badge badge-reserved"><span id="cnt-res"><?= $cnt_reserved ?></span> Reserved</span>
-                <span class="badge badge-occupied"><span id="cnt-occ"><?= $cnt_occupied ?></span> Occupied</span>
+                <span class="badge badge-free"><span id="cnt-free">0</span> Free</span>
+                <span class="badge badge-reserved"><span id="cnt-res">0</span> Reserved</span>
+                <span class="badge badge-occupied"><span id="cnt-occ">0</span> Occupied</span>
                 <div class="topbar-divider"></div>
                 <div class="live-clock" style="text-align:right;">
                     <span class="clock-time" id="clk"></span>
@@ -57,31 +50,7 @@ require_once __DIR__ . '/../../includes/staff_context.php';
                 <button class="filter-btn" data-f="occupied">Occupied</button>
             </div>
 
-            <div class="floor-grid" id="grid">
-                <?php
-                $icons = ['free'=>'check-circle','reserved'=>'clock','occupied'=>'users'];
-
-                foreach ($tables as [$n, $seats, $st, $guest]):
-                ?>
-                <div class="table-card <?= $st ?>" id="tc-<?= $n ?>" data-status="<?= $st ?>" data-n="<?= $n ?>">
-                    <div style="position:absolute;top:8px;right:10px;font-size:.72rem;">
-                        <i class="fa-solid fa-<?= $icons[$st] ?>" style="color:<?= $st==='free'?'#2D7A5F':($st==='reserved'?'#A8843E':'#8B2635') ?>;"></i>
-                    </div>
-                    <div class="tc-num"><?= $n ?></div>
-                    <div class="tc-seats"><i class="fa-solid fa-chair" style="margin-right:3px;"></i><?= $seats ?> seats</div>
-                    <span class="badge badge-<?= $st ?>" style="margin:6px auto;"><?= ucfirst($st) ?></span>
-                    <?php if ($guest): ?>
-                    <div class="tc-guest"><i class="fa-solid fa-user" style="font-size:.6rem;margin-right:3px;"></i><?= $guest ?></div>
-                    <?php endif; ?>
-                    <div style="margin-top:12px;">
-                        <button class="btn btn-ghost btn-sm" style="width:100%;"
-                                onclick="openModal(<?= $n ?>, '<?= $st ?>', '<?= $guest ?>')">
-                            <i class="fa-solid fa-pen"></i> Update
-                        </button>
-                    </div>
-                </div>
-                <?php endforeach; ?>
-            </div>
+            <div class="floor-grid" id="grid"><p class="td-muted">Loading tables…</p></div>
         </main>
     </div>
 </div>
@@ -126,7 +95,15 @@ require_once __DIR__ . '/../../includes/staff_context.php';
     window.SAVOURE_STAFF_RESTAURANT = <?= json_encode($assigned_restaurant) ?>;
 </script>
 <script>
+const API = '/Software-project/Backend/api/tables/';
+const ICONS  = { free: 'check-circle', reserved: 'clock', occupied: 'users' };
+const COLORS = { free: '#2D7A5F', reserved: '#A8843E', occupied: '#8B2635' };
+
+let tables = [];
 let currentTable = null;
+let filter = 'all';
+
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 (function tick() {
     const d = new Date(), p = n => String(n).padStart(2,'0');
@@ -135,75 +112,105 @@ let currentTable = null;
     setTimeout(tick, 1000);
 })();
 
+async function load() {
+    try {
+        const res = await fetch(API + 'list.php', { credentials: 'same-origin' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Failed');
+        tables = data.tables;
+    } catch (e) {
+        document.getElementById('grid').innerHTML = '<p class="td-muted">Could not load tables.</p>';
+        return;
+    }
+    render();
+}
+
+function render() {
+    document.getElementById('grid').innerHTML = tables.map(t => `
+        <div class="table-card ${t.status}" id="tc-${t.table_number}" data-status="${t.status}" data-n="${t.table_number}"
+             style="${filter === 'all' || filter === t.status ? '' : 'display:none'}">
+            <div style="position:absolute;top:8px;right:10px;font-size:.72rem;">
+                <i class="fa-solid fa-${ICONS[t.status]}" style="color:${COLORS[t.status]};"></i>
+            </div>
+            <div class="tc-num">${t.table_number}</div>
+            <div class="tc-seats"><i class="fa-solid fa-chair" style="margin-right:3px;"></i>${t.seats} seats</div>
+            <span class="badge badge-${t.status}" style="margin:6px auto;">${t.status.charAt(0).toUpperCase() + t.status.slice(1)}</span>
+            ${t.guest_name ? `<div class="tc-guest"><i class="fa-solid fa-user" style="font-size:.6rem;margin-right:3px;"></i>${esc(t.guest_name)}</div>` : ''}
+            <div style="margin-top:12px;">
+                <button class="btn btn-ghost btn-sm" style="width:100%;" data-edit="${t.table_number}">
+                    <i class="fa-solid fa-pen"></i> Update
+                </button>
+            </div>
+        </div>`).join('') || '<p class="td-muted">No tables set up for this restaurant.</p>';
+    updateCounts();
+}
+
+function updateCounts() {
+    const c = { free:0, reserved:0, occupied:0 };
+    tables.forEach(t => c[t.status]++);
+    document.getElementById('cnt-free').textContent = c.free;
+    document.getElementById('cnt-res').textContent  = c.reserved;
+    document.getElementById('cnt-occ').textContent  = c.occupied;
+}
+
 document.querySelectorAll('.filter-btn').forEach(btn => {
     btn.addEventListener('click', function() {
         document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
         this.classList.add('active');
-        const f = this.dataset.f;
-        document.querySelectorAll('.table-card').forEach(c => {
-            c.style.display = (f === 'all' || c.dataset.status === f) ? '' : 'none';
-        });
+        filter = this.dataset.f;
+        render();
     });
 });
 
-function openModal(n, status, guest) {
+document.getElementById('grid').addEventListener('click', e => {
+    const b = e.target.closest('[data-edit]');
+    if (b) openModal(Number(b.dataset.edit));
+});
+
+function openModal(n) {
+    const t = tables.find(x => x.table_number === n);
+    if (!t) return;
     currentTable = n;
     document.getElementById('m-num').textContent = n;
-    document.getElementById('m-guest').value = guest || '';
-    document.getElementById('m-note').value = '';
-    document.querySelector(`input[value="${status}"]`).checked = true;
-    toggleGuest(status);
+    document.getElementById('m-guest').value = t.guest_name || '';
+    document.getElementById('m-note').value  = t.note || '';
+    document.getElementById(`r-${t.status}`).checked = true;
+    toggleGuest(t.status);
     document.getElementById('modal').classList.add('open');
 }
 
-function closeModal() {
-    document.getElementById('modal').classList.remove('open');
-}
-
-function toggleGuest(st) {
-    document.getElementById('guest-field').style.display = st === 'free' ? 'none' : '';
-}
+function closeModal() { document.getElementById('modal').classList.remove('open'); }
+function toggleGuest(st) { document.getElementById('guest-field').style.display = st === 'free' ? 'none' : ''; }
 
 document.querySelectorAll('input[name="st"]').forEach(r => r.addEventListener('change', () => toggleGuest(r.value)));
-
 document.getElementById('modal').addEventListener('click', e => { if (e.target === e.currentTarget) closeModal(); });
 
-function saveTable() {
-    const st    = document.querySelector('input[name="st"]:checked')?.value;
-    const guest = document.getElementById('m-guest').value.trim();
+async function saveTable() {
+    const st = document.querySelector('input[name="st"]:checked')?.value;
     if (!st) return toast('Please select a status.', 'error');
 
-    const card = document.getElementById(`tc-${currentTable}`);
-    card.className = `table-card ${st}`;
-    card.dataset.status = st;
+    try {
+        const res = await fetch(API + 'update.php', {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                table_number: currentTable,
+                status: st,
+                guest_name: document.getElementById('m-guest').value.trim(),
+                note: document.getElementById('m-note').value.trim()
+            })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.error || 'Failed');
 
-    const icons = { free: 'check-circle', reserved: 'clock', occupied: 'users' };
-    const colors = { free: '#2D7A5F', reserved: '#A8843E', occupied: '#8B2635' };
-
-    card.querySelector('[style*="position:absolute"]').innerHTML =
-        `<i class="fa-solid fa-${icons[st]}" style="color:${colors[st]};"></i>`;
-
-    card.querySelector('.badge').className = `badge badge-${st}`;
-    card.querySelector('.badge').textContent = st.charAt(0).toUpperCase() + st.slice(1);
-
-    let guestEl = card.querySelector('.tc-guest');
-    if (guest) {
-        if (!guestEl) { guestEl = document.createElement('div'); guestEl.className = 'tc-guest'; card.querySelector('.badge').after(guestEl); }
-        guestEl.innerHTML = `<i class="fa-solid fa-user" style="font-size:.6rem;margin-right:3px;"></i>${guest}`;
-    } else if (guestEl) guestEl.remove();
-
-    updateCounts();
-    closeModal();
-    toast(`Table ${currentTable} updated to ${st}.`, 'success');
-}
-
-function updateCounts() {
-    const cards = document.querySelectorAll('.table-card');
-    const c = { free:0, reserved:0, occupied:0 };
-    cards.forEach(card => c[card.dataset.status]++);
-    document.getElementById('cnt-free').textContent = c.free;
-    document.getElementById('cnt-res').textContent  = c.reserved;
-    document.getElementById('cnt-occ').textContent  = c.occupied;
+        const t = tables.find(x => x.table_number === currentTable);
+        Object.assign(t, data.table);
+        render();
+        closeModal();
+        toast(`Table ${currentTable} updated to ${st}.`, 'success');
+    } catch (err) {
+        toast(err.message || 'Something went wrong.', 'error');
+    }
 }
 
 function toast(msg, type='') {
@@ -214,6 +221,9 @@ function toast(msg, type='') {
     z.appendChild(t);
     setTimeout(() => { t.classList.add('fade-out'); setTimeout(() => t.remove(), 300); }, 3500);
 }
+
+load();
+setInterval(() => { if (!document.getElementById('modal').classList.contains('open')) load(); }, 20000);
 </script>
 </body>
 </html>

@@ -37,17 +37,17 @@ $page = basename($_SERVER['PHP_SELF']);
         <a href="orders.php<?= $staff_param ?>" class="nav-link <?= $page === 'orders.php' ? 'active' : '' ?>">
             <span class="icon"><i class="fa-solid fa-utensils"></i></span>
             Orders
-            <span class="nav-badge" id="orders-badge"><?= (int)$pending_orders_count ?></span>
+            <span class="nav-badge" id="orders-badge" style="display:none;">0</span>
         </a>
         <a href="requests.php<?= $staff_param ?>" class="nav-link <?= $page === 'requests.php' ? 'active' : '' ?>">
             <span class="icon"><i class="fa-solid fa-comment-dots"></i></span>
             Requests
-            <span class="nav-badge" id="req-badge"><?= (int)$open_requests_count ?></span>
+            <span class="nav-badge" id="req-badge" style="display:none;">0</span>
         </a>
         <a href="reservations.php<?= $staff_param ?>" class="nav-link <?= $page === 'reservations.php' ? 'active' : '' ?>">
             <span class="icon"><i class="fa-solid fa-calendar-check"></i></span>
             Reservations
-            <span class="nav-badge" id="res-badge"><?= (int)$pending_reservations_count ?></span>
+            <span class="nav-badge" id="res-badge" style="display:none;">0</span>
         </a>
     </nav>
 
@@ -74,39 +74,32 @@ $page = basename($_SERVER['PHP_SELF']);
 
 <script>
 (function () {
-    const REST = <?= json_encode($assigned_restaurant) ?>;
-    const BASE = <?= json_encode([
-        'orders'       => (int)$pending_orders_count,
-        'requests'     => (int)$open_requests_count,
-        'reservations' => (int)$pending_reservations_count,
-    ]) ?>;
+    const URL = '/Software-project/Backend/api/staff/dashboard.php';
 
-    function pendingPreorders() {
-        try {
-            const list = JSON.parse(localStorage.getItem('savoure_preorders')) || [];
-            return list.filter(o => o && o.restaurant === REST && o.status === 'pending').length;
-        } catch (e) { return 0; }
-    }
-    const count = sel => document.querySelectorAll(sel).length;
     function setBadge(id, n) {
         const el = document.getElementById(id);
         if (!el) return;
         el.textContent = n;
         el.style.display = n > 0 ? '' : 'none';
     }
-    function refresh() {
-        const onOrders = document.getElementById('in-list');
-        setBadge('orders-badge', (onOrders ? count('#in-list .order-card') : BASE.orders) + pendingPreorders());
 
-        const onReq = document.getElementById('reqs-list');
-        setBadge('req-badge', onReq ? count('.req-card[data-status="pending"]') : BASE.requests);
-
-        const onRes = document.querySelector('.res-banner') && document.getElementById('tbody');
-        setBadge('res-badge', onRes ? count('#tbody tr[data-status="pending"]') : BASE.reservations);
+    async function refresh() {
+        try {
+            const res = await fetch(URL, { credentials: 'same-origin', cache: 'no-store' });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const data = await res.json();
+            setBadge('orders-badge', data.counts.orders);
+            setBadge('req-badge', data.counts.requests);
+            setBadge('res-badge', data.counts.reservations);
+            document.querySelectorAll('.sidebar .restaurant-name').forEach(el => el.textContent = data.restaurant);
+            document.dispatchEvent(new CustomEvent('savoure:data', { detail: data }));
+        } catch (e) {
+            console.error('Could not load staff data:', e);
+        }
     }
-    window.SavoureLive = { base: BASE, pendingPreorders: pendingPreorders, refresh: refresh };
+
+    window.SavoureLive = { refresh: refresh };
     document.addEventListener('DOMContentLoaded', refresh);
-    window.addEventListener('storage', refresh);
-    setInterval(refresh, 1000);
+    setInterval(refresh, 5000);
 })();
 </script>

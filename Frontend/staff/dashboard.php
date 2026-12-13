@@ -7,10 +7,6 @@ ini_set('display_errors', 1);
 error_reporting(E_ALL);
 require_once __DIR__ . '/../../includes/staff_context.php';
 
-$res_rows = $SAVOURE_DATA['reservations'][$assigned_restaurant] ?? [];
-$tbl_rows = $SAVOURE_DATA['tables'][$assigned_restaurant] ?? [];
-$tbl_count = ['free' => 0, 'reserved' => 0, 'occupied' => 0];
-foreach ($tbl_rows as $t) { if (isset($tbl_count[$t[2]])) $tbl_count[$t[2]]++; }
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -56,7 +52,7 @@ foreach ($tbl_rows as $t) { if (isset($tbl_count[$t[2]])) $tbl_count[$t[2]]++; }
                     <div class="stat-top">
                         <div class="stat-icon cream"><i class="fa-solid fa-calendar-day"></i></div>
                     </div>
-                    <div class="stat-value" id="stat-reservations"><?= count($res_rows) ?></div>
+                    <div class="stat-value" id="stat-reservations">–</div>
                     <div class="stat-label">Today's Reservations</div>
                 </div>
 
@@ -64,12 +60,12 @@ foreach ($tbl_rows as $t) { if (isset($tbl_count[$t[2]])) $tbl_count[$t[2]]++; }
                     <div class="stat-top">
                         <div class="stat-icon navy"><i class="fa-solid fa-table-cells-large"></i></div>
                     </div>
-                    <div class="stat-value" id="stat-total-tables"><?= count($tbl_rows) ?></div>
+                    <div class="stat-value" id="stat-total-tables">–</div>
                     <div class="stat-label">Total Tables</div>
                     <div class="mini-row">
-                        <div class="mini"><span class="mini-val" id="count-free"><?= $tbl_count['free'] ?></span><span class="mini-lbl free">Free</span></div>
-                        <div class="mini"><span class="mini-val" id="count-reserved"><?= $tbl_count['reserved'] ?></span><span class="mini-lbl reserved">Reserved</span></div>
-                        <div class="mini"><span class="mini-val" id="count-occupied"><?= $tbl_count['occupied'] ?></span><span class="mini-lbl occupied">Occupied</span></div>
+                        <div class="mini"><span class="mini-val" id="count-free">–</span><span class="mini-lbl free">Free</span></div>
+                        <div class="mini"><span class="mini-val" id="count-reserved">–</span><span class="mini-lbl reserved">Reserved</span></div>
+                        <div class="mini"><span class="mini-val" id="count-occupied">–</span><span class="mini-lbl occupied">Occupied</span></div>
                     </div>
                 </div>
 
@@ -77,7 +73,7 @@ foreach ($tbl_rows as $t) { if (isset($tbl_count[$t[2]])) $tbl_count[$t[2]]++; }
                     <div class="stat-top">
                         <div class="stat-icon gold"><i class="fa-solid fa-utensils"></i></div>
                     </div>
-                    <div class="stat-value" id="stat-orders"><?= (int)$pending_orders_count ?></div>
+                    <div class="stat-value" id="stat-orders">–</div>
                     <div class="stat-label">Pending Orders</div>
                 </div>
 
@@ -85,7 +81,7 @@ foreach ($tbl_rows as $t) { if (isset($tbl_count[$t[2]])) $tbl_count[$t[2]]++; }
                     <div class="stat-top">
                         <div class="stat-icon gold"><i class="fa-solid fa-comment-dots"></i></div>
                     </div>
-                    <div class="stat-value" id="stat-requests"><?= (int)$open_requests_count ?></div>
+                    <div class="stat-value" id="stat-requests">–</div>
                     <div class="stat-label">Open Requests</div>
                 </div>
             </div>
@@ -94,8 +90,8 @@ foreach ($tbl_rows as $t) { if (isset($tbl_count[$t[2]])) $tbl_count[$t[2]]++; }
                 <div>
                     <div class="section-head">
                         <div>
-                            <span class="section-eye">Tonight</span>
-                            <h2 class="section-title">Today's Reservations</h2>
+                            <span class="section-eye">Next 14 days</span>
+                            <h2 class="section-title">Upcoming Reservations</h2>
                         </div>
                         <a href="reservations.php<?= $staff_param ?>" class="btn btn-ghost btn-sm">View all <i class="fa-solid fa-arrow-right"></i></a>
                     </div>
@@ -103,29 +99,16 @@ foreach ($tbl_rows as $t) { if (isset($tbl_count[$t[2]])) $tbl_count[$t[2]]++; }
                         <table class="data-table">
                             <thead>
                                 <tr>
+                                    <th>Date</th>
                                     <th>Time</th>
                                     <th>Guest</th>
                                     <th>Party</th>
-                                    <th>Table</th>
+                                    <th>Seating</th>
                                     <th>Status</th>
                                     <th></th>
                                 </tr>
                             </thead>
-                            <tbody id="reservations-tbody">
-                                <?php foreach ($res_rows as $r): ?>
-                                <tr>
-                                    <td class="td-mono"><?= htmlspecialchars($r[1]) ?></td>
-                                    <td class="td-name"><?= htmlspecialchars($r[2]) ?></td>
-                                    <td><i class="fa-solid fa-user-group" style="color:var(--beige);margin-right:5px;"></i><?= (int)$r[3] ?></td>
-                                    <td><strong style="color:var(--navy);"><?= htmlspecialchars($r[4]) ?></strong></td>
-                                    <td><span class="badge badge-<?= htmlspecialchars($r[7]) ?>"><?= ucfirst(htmlspecialchars($r[7])) ?></span></td>
-                                    <td><a href="tables.php<?= $staff_param ?>" class="btn btn-ghost btn-sm">Seat</a></td>
-                                </tr>
-                                <?php endforeach; ?>
-                                <?php if (!$res_rows): ?>
-                                <tr><td colspan="6" class="td-muted" style="text-align:center;padding:24px;">No reservations for tonight.</td></tr>
-                                <?php endif; ?>
-                            </tbody>
+                            <tbody id="reservations-tbody"></tbody>
                         </table>
                     </div>
                 </div>
@@ -144,14 +127,7 @@ foreach ($tbl_rows as $t) { if (isset($tbl_count[$t[2]])) $tbl_count[$t[2]]++; }
                             <span class="legend-item"><span class="dot" style="background:#A8843E;"></span>Reserved</span>
                             <span class="legend-item"><span class="dot" style="background:#8B2635;"></span>Occupied</span>
                         </div>
-                        <div class="floor-mini" id="floor-mini-grid">
-                            <?php foreach ($tbl_rows as $t): ?>
-                            <a href="tables.php<?= $staff_param ?>" class="table-card <?= htmlspecialchars($t[2]) ?>" title="Table <?= (int)$t[0] ?> · <?= ucfirst(htmlspecialchars($t[2])) ?>">
-                                <div class="tc-num"><?= (int)$t[0] ?></div>
-                                <div class="tc-seats"><?= (int)$t[1] ?> seats</div>
-                            </a>
-                            <?php endforeach; ?>
-                        </div>
+                        <div class="floor-mini" id="floor-mini-grid"></div>
                     </div>
 
                     <div>
@@ -186,21 +162,7 @@ foreach ($tbl_rows as $t) { if (isset($tbl_count[$t[2]])) $tbl_count[$t[2]]++; }
 <script>
     window.SAVOURE_STAFF_ID = <?= json_encode($staff_id) ?>;
     window.SAVOURE_STAFF_RESTAURANT = <?= json_encode($assigned_restaurant) ?>;
-
-    (function tick() {
-        const d = new Date(), p = n => String(n).padStart(2, '0');
-        const c = document.getElementById('clk'), dt = document.getElementById('clk-date');
-        if (c) c.textContent = `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-        if (dt) dt.textContent = d.toLocaleDateString('en-EG', { weekday: 'short', month: 'short', day: 'numeric' });
-        setTimeout(tick, 1000);
-    })();
-
-    function refreshOrderStat() {
-        const el = document.getElementById('stat-orders');
-        if (el && window.SavoureLive) el.textContent = window.SavoureLive.base.orders + window.SavoureLive.pendingPreorders();
-    }
-    document.addEventListener('DOMContentLoaded', refreshOrderStat);
-    window.addEventListener('storage', refreshOrderStat);
 </script>
+<script src="../js/staffDashboard.js"></script>
 </body>
 </html>
