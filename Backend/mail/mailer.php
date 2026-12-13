@@ -78,6 +78,11 @@ function mail_transport(string $to, string $toName, string $subject, string $htm
     return [$ok, $ok ? 'sent' : 'mail() returned false'];
 }
 
+/* Writes every email attempt to Backend/mail/mail_log.txt so problems are easy to see */
+function mail_log(string $msg): void {
+    @file_put_contents(__DIR__ . '/mail_log.txt', '[' . date('Y-m-d H:i:s') . '] ' . $msg . "\n", FILE_APPEND);
+}
+
 function mail_hour_label(int $h): string {
     return ($h % 12 === 0 ? 12 : $h % 12) . ':00 ' . ($h >= 12 ? 'PM' : 'AM');
 }
@@ -109,7 +114,7 @@ function mail_layout(string $badge, string $badgeColor, string $title, string $i
  * Never throws: a failed email must not break the booking.
  */
 function send_reservation_email(PDO $pdo, string $refCode, string $type): bool {
-    if (!MAIL_ENABLED) return false;
+    if (!MAIL_ENABLED) { mail_log("$type $refCode: emails are switched off (MAIL_ENABLED)"); return false; }
     try {
         $st = $pdo->prepare("
             SELECT rv.ref_code, rv.date, rv.start_hour, rv.end_hour, rv.guests, rv.seating, rv.notes,
@@ -121,7 +126,8 @@ function send_reservation_email(PDO $pdo, string $refCode, string $type): bool {
             WHERE rv.ref_code = ? LIMIT 1");
         $st->execute([$refCode]);
         $rv = $st->fetch();
-        if (!$rv || !filter_var($rv['email'], FILTER_VALIDATE_EMAIL)) return false;
+        if (!$rv) { mail_log("$type $refCode: reservation not found"); return false; }
+        if (!filter_var($rv['email'], FILTER_VALIDATE_EMAIL)) { mail_log("$type $refCode: customer has an invalid email: " . $rv['email']); return false; }
 
         $name  = htmlspecialchars($rv['first_name']);
         $when  = date('l, j F Y', strtotime($rv['date']));
@@ -175,9 +181,11 @@ function send_reservation_email(PDO $pdo, string $refCode, string $type): bool {
         }
 
         [$ok, $err] = mail_transport($rv['email'], trim($rv['first_name'] . ' ' . $rv['last_name']), $subject, $html);
+        mail_log("$type $refCode to " . $rv['email'] . ' -> ' . ($ok ? 'SENT' : 'FAILED') . ' | ' . $err);
         if (!$ok) { error_log('Savoure mail error: ' . $err); return false; }
         return true;
     } catch (Throwable $e) {
+        mail_log("$type $refCode: ERROR " . $e->getMessage());
         error_log('Savoure mail error: ' . $e->getMessage());
         return false;
     }

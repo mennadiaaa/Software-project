@@ -1,0 +1,8 @@
+[2026-12-13 17:12:50] received RSV-024 to youremail@gmail.com -> SENT | 200 OK
+[2026-12-13 16:13:24] confirmed RSV-024 to youremail@gmail.com -> SENT | 200 OK
+[2026-12-13 16:13:30] declined RSV-022 to youremail@gmail.com -> SENT | 200 OK
+[2026-12-13 16:13:33] confirmed RSV-023 to youremail@gmail.com -> SENT | 200 OK
+[2026-12-13 17:15:59] received RSV-025 to arwa38372@gmail.com -> SENT | 200 OK
+[2026-12-13 16:16:38] confirmed RSV-025 to arwa38372@gmail.com -> SENT | 200 OK
+[2026-12-13 17:18:05] received RSV-026 to arwa38372@gmail.com -> SENT | 200 OK
+[2026-12-13 16:18:23] declined RSV-026 to arwa38372@gmail.com -> SENT | 200 OK

@@ -4,10 +4,10 @@ define('MAIL_ENABLED', true);          // set false to switch emails off
 define('MAIL_METHOD',  'emailjs');     // 'emailjs' | 'phpmailer' | 'mail'
 
 /* ---- EmailJS (emailjs.com) - copy these from your EmailJS dashboard ---- */
-define('EMAILJS_SERVICE_ID',  'service_xxxxxxx');   // Email Services -> your service
-define('EMAILJS_TEMPLATE_ID', 'template_xxxxxxx');  // Email Templates -> the ONE template (see instructions)
-define('EMAILJS_PUBLIC_KEY',  'xxxxxxxxxxxxxxxx');  // Account -> General -> Public Key
-define('EMAILJS_PRIVATE_KEY', 'xxxxxxxxxxxxxxxxxxxx'); // Account -> Security -> Private Key (keep secret!)
+define('EMAILJS_SERVICE_ID',  'service_bbqo0kn');   // Email Services -> your service
+define('EMAILJS_TEMPLATE_ID', 'template_uhx8eld');  // Email Templates -> the ONE template (see instructions)
+define('EMAILJS_PUBLIC_KEY',  'tZG5nJqjcExCVhkDC');  // Account -> General -> Public Key
+define('EMAILJS_PRIVATE_KEY', '52aV6IP369jBqhRoQGnCN'); // Account -> Security -> Private Key (keep secret!)
 
 /* ---- only used for the other two methods ---- */
 define('MAIL_HOST', 'smtp.gmail.com');

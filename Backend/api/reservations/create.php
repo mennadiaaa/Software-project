@@ -2,6 +2,7 @@
 /* POST /api/reservations/create.php
    New bookings are saved as 'pending' until a staff member accepts them. */
 require_once __DIR__ . '/../api_helpers.php';
+require_once __DIR__ . '/../../mail/mailer.php';
 
 require_method('POST');
 
@@ -80,6 +81,7 @@ try {
     $pdo->prepare('UPDATE reservations SET ref_code = ? WHERE id = ?')->execute([$ref, $id]);
 
     $pdo->commit();
+    send_reservation_email($pdo, $ref, 'received');   // email 1: request received
     json_out(['success' => true, 'ref_code' => $ref, 'reservation_id' => $id, 'status' => 'pending']);
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) $pdo->rollBack();
