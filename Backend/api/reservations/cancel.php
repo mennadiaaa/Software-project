@@ -25,10 +25,11 @@ if (!$refCode) {
 
 $pdo = getDB();
 
+// customer can cancel a waiting request or an accepted reservation
 $stmt = $pdo->prepare("
     UPDATE reservations
     SET status = 'cancelled'
-    WHERE ref_code = ? AND user_id = ? AND status = 'upcoming'
+    WHERE ref_code = ? AND user_id = ? AND status IN ('pending','upcoming')
 ");
 $stmt->execute([$refCode, (int)$_SESSION['user_id']]);
 
