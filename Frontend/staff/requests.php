@@ -21,6 +21,30 @@ require_once __DIR__ . '/../../includes/staff_context.php';
         .tab-badge { background: var(--gold); color: var(--navy-dk); font-size: .6rem; font-weight: 700; padding: 1px 6px; border-radius: 10px; }
         .tab.active .tab-badge { background: rgba(201,169,110,.35); color: rgba(214,201,182,.9); }
         .reqs { max-width: 760px; }
+
+        /* empty / loading state */
+        .req-empty { text-align: center; padding: 64px 24px; color: var(--beige); background: #fff; border: 1px dashed var(--beige); border-radius: 14px; }
+        .req-empty i { font-size: 2.2rem; color: var(--gold); opacity: .8; margin-bottom: 14px; display: block; }
+        .req-empty p { font-family: var(--serif); font-size: 1.15rem; font-style: italic; color: var(--charcoal); margin: 0; }
+        .req-empty small { display: block; margin-top: 6px; font-size: .78rem; color: var(--beige); }
+
+        /* request cards */
+        .req-card { background: #fff; border: 1px solid var(--cream); border-left: 4px solid var(--gold); border-radius: 14px; padding: 20px 22px; margin-bottom: 16px; box-shadow: var(--shadow); }
+        .req-card.answered { border-left-color: #2D7A5F; }
+        .req-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+        .req-guest { font-family: var(--serif); font-size: 1.25rem; font-weight: 700; color: var(--navy); line-height: 1.1; }
+        .req-ref { font-size: .68rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--beige); margin-top: 3px; }
+        .req-meta { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: .78rem; color: var(--charcoal); margin-bottom: 14px; }
+        .req-meta span { display: inline-flex; align-items: center; gap: 6px; }
+        .req-meta i { color: var(--gold); font-size: .72rem; }
+        .req-msg { background: var(--ivory, #f8f4ec); border-radius: 10px; padding: 12px 14px; font-size: .9rem; line-height: 1.5; color: var(--charcoal); font-style: italic; margin-bottom: 14px; word-break: break-word; }
+        .req-reply-label { font-size: .64rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #2D7A5F; margin-bottom: 5px; }
+        .req-reply-text { font-size: .86rem; line-height: 1.5; color: var(--charcoal); border-top: 1px solid var(--cream); padding-top: 10px; word-break: break-word; }
+        .req-form { display: flex; gap: 10px; align-items: flex-end; border-top: 1px solid var(--cream); padding-top: 14px; }
+        .req-form textarea { flex: 1; min-height: 44px; max-height: 140px; resize: vertical; padding: 10px 12px; border: 1.5px solid var(--beige); border-radius: 10px; font-family: var(--sans); font-size: .86rem; outline: none; transition: border-color var(--t); }
+        .req-form textarea:focus { border-color: var(--navy); }
+        .req-form .btn:disabled { opacity: .5; cursor: wait; }
+        @media (max-width: 600px) { .req-form { flex-direction: column; align-items: stretch; } .req-head { flex-direction: column; } }
     </style>
       <script>const REQUIRED_ROLE = 'staff';</script>
     <script src="../js/guard.js"></script>
@@ -30,23 +54,14 @@ require_once __DIR__ . '/../../includes/staff_context.php';
 <div class="shell">
     <?php include __DIR__ . '/../../includes/staff_sidebar.php'; ?>
 
-    <?php
-    $all_requests = $SAVOURE_DATA['requests'];
-
-    $req_list = $all_requests[$assigned_restaurant] ?? $all_requests['The Revolving Restaurant'];
-    $pending_count  = count(array_filter($req_list, fn($r) => $r['status'] === 'pending'));
-    $answered_count = count(array_filter($req_list, fn($r) => $r['status'] === 'answered'));
-    $total_count    = count($req_list);
-    ?>
-
     <div class="main">
         <header class="topbar">
             <div>
-                <div class="page-eyebrow"><?= htmlspecialchars($assigned_restaurant) ?> · Guest Relations</div>
+                <div class="page-eyebrow"><span id="rest-name"></span> · Guest Relations</div>
                 <h1 class="page-title">Special Requests</h1>
             </div>
             <div class="topbar-right">
-                <span class="badge badge-pending"><span id="pending-count"><?= $pending_count ?></span> Pending</span>
+                <span class="badge badge-pending"><span id="pending-count">0</span> Pending</span>
                 <div class="topbar-divider"></div>
                 <div class="live-clock" style="text-align:right;">
                     <span class="clock-time" id="clk"></span>
@@ -58,146 +73,22 @@ require_once __DIR__ . '/../../includes/staff_context.php';
         <main class="content">
             <div class="tabs">
                 <button class="tab active" data-tab="all">
-                    <i class="fa-solid fa-inbox"></i> All <span class="tab-badge" id="tb-all"><?= $total_count ?></span>
+                    <i class="fa-solid fa-inbox"></i> All <span class="tab-badge" id="tb-all">0</span>
                 </button>
                 <button class="tab" data-tab="pending">
-                    <i class="fa-solid fa-hourglass-half"></i> Pending <span class="tab-badge" id="tb-pending"><?= $pending_count ?></span>
+                    <i class="fa-solid fa-hourglass-half"></i> Pending <span class="tab-badge" id="tb-pending">0</span>
                 </button>
                 <button class="tab" data-tab="answered">
-                    <i class="fa-solid fa-check-double"></i> Answered <span class="tab-badge" id="tb-answered"><?= $answered_count ?></span>
+                    <i class="fa-solid fa-check-double"></i> Answered <span class="tab-badge" id="tb-answered">0</span>
                 </button>
             </div>
 
-            <div class="reqs" id="reqs-list">
-
-                <?php foreach ($req_list as $req): ?>
-                <div class="req-card <?= $req['status'] === 'answered' ? 'req-answered' : '' ?>" id="req-<?= $req['id'] ?>" data-status="<?= $req['status'] ?>" <?= $req['border_color'] ? 'style="border-left-color:' . $req['border_color'] . ';"' : '' ?>>
-                    <div class="req-head">
-                        <div>
-                            <div class="req-table"><i class="fa-solid fa-table-cells-large" style="color:var(--beige);margin-right:5px;font-size:.8rem;"></i>Table <?= $req['table'] ?></div>
-                            <div class="req-guest"><i class="fa-solid fa-user" style="font-size:.6rem;margin-right:3px;"></i><?= htmlspecialchars($req['guest']) ?></div>
-                        </div>
-                        <span class="badge badge-<?= $req['status'] ?>" id="bdg-<?= $req['id'] ?>"><?= ucfirst($req['status']) ?></span>
-                    </div>
-                    <div class="req-text"><?= htmlspecialchars($req['text']) ?></div>
-                    <div class="req-time"><i class="fa-regular fa-clock" style="margin-right:4px;"></i><?= htmlspecialchars($req['time']) ?></div>
-                    <?php if ($req['tag']): ?>
-                    <div style="margin-bottom:12px;">
-                        <span class="badge" style="background:<?= $req['tag']['bg'] ?>;color:<?= $req['tag']['color'] ?>;"><i class="fa-solid <?= $req['tag']['icon'] ?>" style="margin-right:4px;"></i><?= $req['tag']['name'] ?></span>
-                    </div>
-                    <?php endif; ?>
-                    <?php if ($req['status'] === 'pending'): ?>
-                    <div class="req-actions" id="act-<?= $req['id'] ?>">
-                        <button class="btn btn-ghost btn-sm" onclick="toggleReply(<?= $req['id'] ?>)">
-                            <i class="fa-solid fa-reply"></i> Reply
-                        </button>
-                        <button class="btn btn-success btn-sm" onclick="markAnswered(<?= $req['id'] ?>)">
-                            <i class="fa-solid fa-check"></i> Mark Answered
-                        </button>
-                    </div>
-                    <div class="reply-area" id="rpl-<?= $req['id'] ?>">
-                        <textarea id="rpl-text-<?= $req['id'] ?>" placeholder="Type your reply to the guest…"></textarea>
-                        <div class="reply-actions">
-                            <button class="btn btn-ghost btn-sm" onclick="toggleReply(<?= $req['id'] ?>)">Cancel</button>
-                            <button class="btn btn-primary btn-sm" onclick="sendReply(<?= $req['id'] ?>)">
-                                <i class="fa-solid fa-paper-plane"></i> Send & Confirm
-                            </button>
-                        </div>
-                    </div>
-                    <?php else: ?>
-                    <div class="replied-note">
-                        <strong><i class="fa-solid fa-reply" style="margin-right:4px;"></i>Staff Reply</strong>
-                        <?= htmlspecialchars($req['reply']) ?>
-                    </div>
-                    <?php endif; ?>
-                </div>
-                <?php endforeach; ?>
-
-            </div>
+            <div class="reqs" id="reqs-list"></div>
         </main>
     </div>
 </div>
 
 <div class="toast-zone" id="toasts"></div>
-<script>
-    window.SAVOURE_STAFF_ID = <?= json_encode($staff_id) ?>;
-    window.SAVOURE_STAFF_RESTAURANT = <?= json_encode($assigned_restaurant) ?>;
-</script>
-<script>
-(function tick() {
-    const d = new Date(), p = n => String(n).padStart(2,'0');
-    document.getElementById('clk').textContent = `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-    document.getElementById('clk-date').textContent = d.toLocaleDateString('en-EG', { weekday:'short', month:'short', day:'numeric' });
-    setTimeout(tick, 1000);
-})();
-
-document.querySelectorAll('.tab').forEach(t => {
-    t.addEventListener('click', function() {
-        document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
-        this.classList.add('active');
-        const filter = this.dataset.tab;
-        document.querySelectorAll('.req-card').forEach(c => {
-            c.style.display = filter === 'all' || c.dataset.status === filter ? '' : 'none';
-        });
-    });
-});
-
-function toggleReply(id) {
-    const area = document.getElementById(`rpl-${id}`);
-    area.classList.toggle('open');
-}
-
-function sendReply(id) {
-    const text = document.getElementById(`rpl-text-${id}`)?.value.trim();
-    if (!text) return toast('Please write a reply first.', 'error');
-    markAnswered(id, text);
-}
-
-function markAnswered(id, reply) {
-    const card = document.getElementById(`req-${id}`);
-    card.dataset.status = 'answered';
-    card.classList.add('req-answered');
-    card.style.borderLeftColor = '#2D7A5F';
-
-    document.getElementById(`bdg-${id}`).className = 'badge badge-answered';
-    document.getElementById(`bdg-${id}`).textContent = 'Answered';
-
-    const now = new Date(), p = n => String(n).padStart(2,'0');
-    const time = `${p(now.getHours())}:${p(now.getMinutes())}`;
-    const note = reply || 'Request acknowledged.';
-
-    const noteEl = document.createElement('div');
-    noteEl.className = 'replied-note';
-    noteEl.innerHTML = `<strong><i class="fa-solid fa-reply" style="margin-right:4px;"></i>Staff Reply · ${time}</strong>${note}`;
-
-    const actEl = document.getElementById(`act-${id}`);
-    const rplEl = document.getElementById(`rpl-${id}`);
-    if (actEl) actEl.replaceWith(noteEl);
-    if (rplEl) rplEl.remove();
-
-    updateCounts();
-    toast('Request marked as answered.', 'success');
-}
-
-function updateCounts() {
-    const pending  = document.querySelectorAll('.req-card[data-status="pending"]').length;
-    const answered = document.querySelectorAll('.req-card[data-status="answered"]').length;
-    document.getElementById('pending-count').textContent = pending;
-    document.getElementById('tb-all').textContent     = pending + answered;
-    document.getElementById('tb-pending').textContent  = pending;
-    document.getElementById('tb-answered').textContent = answered;
-    const badge = document.getElementById('req-badge');
-    if (badge) badge.textContent = pending;
-}
-
-function toast(msg, type='') {
-    const z = document.getElementById('toasts');
-    const t = document.createElement('div');
-    t.className = `toast ${type}`;
-    t.textContent = msg;
-    z.appendChild(t);
-    setTimeout(() => { t.classList.add('fade-out'); setTimeout(() => t.remove(), 300); }, 3800);
-}
-</script>
+<script src="../js/staffRequests.js"></script>
 </body>
 </html>

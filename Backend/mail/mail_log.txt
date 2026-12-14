@@ -8,3 +8,8 @@
 [2026-12-13 16:18:23] declined RSV-026 to arwa38372@gmail.com -> SENT | 200 OK
 [2026-12-13 21:28:46] received RSV-019 to sarah.hassan@example.com -> SENT | 200 OK
 [2026-12-13 20:39:37] confirmed RSV-019 to sarah.hassan@example.com -> SENT | 200 OK
+[2026-12-14 13:24:07] received RSV-020 to habibaj07@gmail.com -> SENT | 200 OK
+[2026-12-14 13:31:25] received RSV-038 to sarah.hassan@example.com -> SENT | 200 OK
+[2026-12-14 12:38:55] declined RSV-038 to sarah.hassan@example.com -> SENT | 200 OK
+[2026-12-14 13:45:34] received RSV-039 to yousrymalak79@gmail.com -> SENT | 200 OK
+[2026-12-14 12:48:23] confirmed RSV-039 to yousrymalak79@gmail.com -> SENT | 200 OK

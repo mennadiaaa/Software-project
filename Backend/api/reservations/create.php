@@ -80,6 +80,10 @@ try {
     $ref = sprintf('RSV-%03d', $id);
     $pdo->prepare('UPDATE reservations SET ref_code = ? WHERE id = ?')->execute([$ref, $id]);
 
+    if ($notes !== '') {   // show the special request to staff
+        $pdo->prepare('INSERT INTO requests (reservation_id, message) VALUES (?, ?)')->execute([$id, $notes]);
+    }
+
     $pdo->commit();
     send_reservation_email($pdo, $ref, 'received');   // email 1: request received
     json_out(['success' => true, 'ref_code' => $ref, 'reservation_id' => $id, 'status' => 'pending']);
