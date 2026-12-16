@@ -1,6 +1,5 @@
 <?php
-// GET -> special requests for the staff member's restaurant (reservations from today onward)
-require_once __DIR__ . '/../orders/common.php';   // staff_restaurant()
+require_once __DIR__ . '/../orders/common.php';   
 require_method('GET');
 $restaurant = staff_restaurant();
 

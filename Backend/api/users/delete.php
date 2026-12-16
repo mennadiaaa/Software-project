@@ -23,7 +23,6 @@ if (!$id) {
     exit;
 }
 
-// An admin must not delete their own account
 if ($id === (int)$_SESSION['user_id']) {
     http_response_code(403);
     echo json_encode(['error' => 'You cannot delete your own account']);
@@ -32,7 +31,6 @@ if ($id === (int)$_SESSION['user_id']) {
 
 $pdo = getDB();
 
-// Never delete the last administrator
 $roleStmt = $pdo->prepare("SELECT role FROM users WHERE id = ?");
 $roleStmt->execute([$id]);
 $targetRole = $roleStmt->fetchColumn();
@@ -53,10 +51,8 @@ if ($targetRole === 'admin') {
 try {
     $pdo->beginTransaction();
 
-    // Remove staff_assignments first (FK)
     $pdo->prepare("DELETE FROM staff_assignments WHERE user_id = ?")->execute([$id]);
 
-    // Delete user (orders / reservations keep their rows, user_id becomes NULL)
     $stmt = $pdo->prepare("DELETE FROM users WHERE id = ?");
     $stmt->execute([$id]);
 
@@ -74,7 +70,6 @@ if ($stmt->rowCount() === 0) {
     exit;
 }
 
-// Reset AUTO_INCREMENT to MAX(id) + 1 so deleted trailing IDs are reused
 $maxId = (int)$pdo->query("SELECT COALESCE(MAX(id), 0) FROM users")->fetchColumn();
 $pdo->exec("ALTER TABLE users AUTO_INCREMENT = " . ($maxId + 1));
 

@@ -15,7 +15,6 @@ $ids = array_values(array_map('intval', $ids));
 
 $db = getDB();
 
-// Every id must belong to this restaurant
 $place = implode(',', array_fill(0, count($ids), '?'));
 $chk = $db->prepare(
     "SELECT id FROM menu_sections WHERE restaurant_id = ? AND id IN ($place)"

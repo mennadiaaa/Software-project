@@ -1,5 +1,4 @@
 <?php
-/* Savouré - reservation emails (received / confirmed / declined) */
 use PHPMailer\PHPMailer\PHPMailer;
 
 require_once __DIR__ . '/mail_config.php';
@@ -12,8 +11,6 @@ if (is_file($__pm . 'PHPMailer.php')) {
     define('PHPMAILER_OK', true);
 }
 
-/* Sends one HTML email. Returns [bool ok, string message].
-   MAIL_METHOD: 'emailjs' (default) | 'phpmailer' | 'mail' */
 function mail_transport(string $to, string $toName, string $subject, string $html): array {
     $method = defined('MAIL_METHOD') ? MAIL_METHOD : 'emailjs';
 
@@ -78,7 +75,6 @@ function mail_transport(string $to, string $toName, string $subject, string $htm
     return [$ok, $ok ? 'sent' : 'mail() returned false'];
 }
 
-/* Writes every email attempt to Backend/mail/mail_log.txt so problems are easy to see */
 function mail_log(string $msg): void {
     @file_put_contents(__DIR__ . '/mail_log.txt', '[' . date('Y-m-d H:i:s') . '] ' . $msg . "\n", FILE_APPEND);
 }
@@ -109,10 +105,7 @@ function mail_layout(string $badge, string $badgeColor, string $title, string $i
     '</table></td></tr></table></body></html>';
 }
 
-/**
- * $type: 'received' | 'confirmed' | 'declined'
- * Never throws: a failed email must not break the booking.
- */
+
 function send_reservation_email(PDO $pdo, string $refCode, string $type): bool {
     if (!MAIL_ENABLED) { mail_log("$type $refCode: emails are switched off (MAIL_ENABLED)"); return false; }
     try {
@@ -168,7 +161,7 @@ function send_reservation_email(PDO $pdo, string $refCode, string $type): bool {
                 'Your table is confirmed, ' . $name . '!',
                 '<strong>' . htmlspecialchars($rv['restaurant']) . '</strong> accepted your reservation. We look forward to welcoming you.',
                 $rows, $btn);
-        } else { // declined
+        } else { 
             $btn = '<p style="text-align:center;margin:0;"><a href="' . htmlspecialchars(APP_URL) . '" ' .
                    'style="display:inline-block;background:#1b2a4a;color:#ffffff;text-decoration:none;font-weight:bold;font-size:14px;padding:13px 26px;border-radius:8px;">' .
                    'Choose another time</a></p>';

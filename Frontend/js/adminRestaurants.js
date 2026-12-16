@@ -112,10 +112,10 @@ async function renderRestaurants(refetch = true) {
                 <p class="admin-rest-cuisine">${escapeHtml(r.cuisine)}</p>
                 <p class="admin-rest-desc">${escapeHtml(r.description || '')}</p>
                 <div class="admin-rest-meta">
-                    <div><i class="fa-solid fa-location-dot"></i> ${escapeHtml(r.address || 'Cairo')}</div>
-                    <div><i class="fa-solid fa-clock"></i> ${escapeHtml(r.hours || '12:00 PM - 12:00 AM')}</div>
-                    <div><i class="fa-solid fa-users"></i> <strong>${staffCountText}</strong> (${escapeHtml(staffNamesText)})</div>
-                    ${menuText ? `<div><i class="fa-solid fa-book-open"></i> ${menuText}</div>` : ''}
+                    <div class="admin-meta-row"><i class="fa-solid fa-location-dot"></i><span>${escapeHtml(r.address || 'Cairo')}</span></div>
+                    <div class="admin-meta-row"><i class="fa-solid fa-clock"></i><span>${escapeHtml(r.hours || '12:00 PM - 12:00 AM')}</span></div>
+                    <div class="admin-meta-row"><i class="fa-solid fa-users"></i><span><strong>${staffCountText}</strong><span class="admin-meta-sub">${escapeHtml(staffNamesText)}</span></span></div>
+                    ${menuText ? `<div class="admin-meta-row"><i class="fa-solid fa-book-open"></i><span>${menuText}</span></div>` : ''}
                 </div>
                 <div class="admin-rest-actions">
                     <a class="btn btn-primary btn-sm" href="${MENU_PAGE}?restaurant_id=${r.id}">

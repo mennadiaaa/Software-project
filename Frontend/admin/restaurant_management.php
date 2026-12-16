@@ -8,7 +8,7 @@ require_role('admin');
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Restaurant Management · Savouré Admin</title>
-    <link rel="stylesheet" href="../styles/admin.css">
+    <link rel="stylesheet" href="../styles/admin.css?v=2">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
       <script>const REQUIRED_ROLE = 'admin';</script>
     <script src="../js/guard.js"></script>
@@ -162,6 +162,6 @@ require_role('admin');
 
 <div class="toast-zone"></div>
 
-<script src="../js/adminRestaurants.js"></script>
+<script src="../js/adminRestaurants.js?v=2"></script>
 </body>
 </html>

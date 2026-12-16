@@ -32,9 +32,6 @@ if (!$restaurantId || !is_array($items) || count($items) === 0) {
     exit;
 }
 
-// Prices and names come from the menu, never from the browser.
-// Items are found by menu_item_id, or by name if no numeric id was sent,
-// and must be available and belong to this restaurant.
 $menuSql = 'SELECT mi.id, mi.name, mi.price
               FROM menu_items mi
               JOIN menu_sections ms ON ms.id = mi.section_id

@@ -1,5 +1,4 @@
 <?php
-// POST {id, reply?} -> answer one of this restaurant's requests
 require_once __DIR__ . '/../orders/common.php';
 require_method('POST');
 $restaurant = staff_restaurant();

@@ -1,9 +1,6 @@
 <?php
-// Shared by the order endpoints.
 require_once __DIR__ . '/../api_helpers.php';
 
-/* The restaurant the logged-in staff member is assigned to.
-   Read from the database each time, so reassignments apply immediately. */
 function staff_restaurant(): array {
     if (session_user_id() === null) json_error('Not logged in', 401);
     if (session_role() !== 'staff')  json_error('Staff access required', 403);

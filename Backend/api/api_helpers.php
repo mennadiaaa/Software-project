@@ -1,6 +1,4 @@
 <?php
-// Shared helpers for the API endpoints.
-// !! ADJUST THIS ONE LINE to wherever your connection.php lives !!
 require_once __DIR__ . '/../db/connection.php';
 
 if (session_status() === PHP_SESSION_NONE) {
@@ -10,8 +8,6 @@ if (session_status() === PHP_SESSION_NONE) {
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
-/* Any uncaught error (e.g. a failed query) becomes a clean JSON 500
-   instead of an HTML error page that the admin JS can't read. */
 set_exception_handler(function (Throwable $e) {
     error_log('[savoure api] ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine());
     if (!headers_sent()) {
@@ -34,7 +30,7 @@ function json_error(string $message, int $code = 400): void {
 
 function require_method(string $method): void {
     $actual = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-    if ($actual === 'OPTIONS') {          // CORS preflight
+    if ($actual === 'OPTIONS') {          
         http_response_code(204);
         exit;
     }
@@ -50,9 +46,6 @@ function read_json_body(): array {
     return is_array($data) ? $data : [];
 }
 
-/* ---- Session helpers -------------------------------------------------
-   Tolerant of the common ways login scripts store the session.
-   If your login uses other key names, change them here (only place). */
 function session_user_id(): ?int {
     foreach ([$_SESSION['user_id'] ?? null, $_SESSION['id'] ?? null, $_SESSION['user']['id'] ?? null] as $v) {
         if ($v !== null) return (int)$v;
@@ -72,15 +65,10 @@ function require_admin(): void {
     if (session_role() !== 'admin')  json_error('Admin access required', 403);
 }
 
-/* ---- Password hashing -------------------------------------------------
-   Your seed data uses MD5, so new users are hashed the same way to be able
-   to log in with your current login script. If/when your login moves to
-   password_verify(), change ONLY these two functions. */
 function hash_password(string $plain): string {
     return md5($plain);
 }
 
-/* ---- Validation ------------------------------------------------------- */
 const VALID_ROLES = ['admin', 'staff', 'customer'];
 
 function validate_user_fields(array $in): array {

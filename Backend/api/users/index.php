@@ -19,7 +19,6 @@ $pdo = getDB();
 $role   = $_GET['role']   ?? '';
 $search = $_GET['search'] ?? '';
 
-// Join only each user's most recent assignment so a user never appears twice
 $sql = "
     SELECT u.id, u.first_name, u.last_name, u.email, u.role,
            r.name AS assigned_restaurant,

@@ -1,9 +1,5 @@
 <?php
-/**
- * GET api/restaurants/stats.php
- * Totals for the Restaurant Management stat cards, plus per-restaurant
- * counts (staff, sections, dishes) shown on each restaurant card. Admin only.
- */
+
 require_once __DIR__ . '/../api_helpers.php';
 require_method('GET');
 require_admin();

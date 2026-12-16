@@ -1,7 +1,4 @@
 <?php
-// GET -> orders for the staff member's restaurant (admins see all)
-//   ?board=1            open orders plus the restaurant name, for the staff page
-//   ?type=, ?status=    same filters as before
 require_once __DIR__ . '/common.php';
 require_method('GET');
 
@@ -40,7 +37,6 @@ if (in_array($status, ['pending', 'preparing', 'ready', 'served', 'declined'], t
     $params[] = $status;
 }
 
-// Board: oldest first, so the kitchen works in order
 $sql .= ' ORDER BY o.created_at ' . ($board ? 'ASC, o.id ASC' : 'DESC, o.id DESC');
 
 $st = getDB()->prepare($sql);

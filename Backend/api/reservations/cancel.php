@@ -25,7 +25,6 @@ if (!$refCode) {
 
 $pdo = getDB();
 
-// customer can cancel a waiting request or an accepted reservation
 $stmt = $pdo->prepare("
     UPDATE reservations
     SET status = 'cancelled'

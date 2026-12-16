@@ -1,5 +1,4 @@
 <?php
-/* GET: all reservation requests for the staff member's restaurant (today onward). */
 require_once __DIR__ . '/../api_helpers.php';
 require_method('GET');
 

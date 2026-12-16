@@ -1,10 +1,5 @@
 <?php
-/**
- * GET /Software-project/Backend/api/admin/analytics.php
- * Admin-only. Reads users, restaurants and orders tables.
- * Everything below counts only orders from the `orders` table
- * created in the last 30 days (today + previous 29 days).
- */
+
 date_default_timezone_set('Africa/Cairo');
 
 header('Content-Type: application/json; charset=utf-8');
@@ -31,21 +26,18 @@ try {
     $days    = 30;
     $startTs = date('Y-m-d', strtotime('-' . ($days - 1) . ' days')) . ' 00:00:00';
 
-    /* ---------- Users by role (users table) ---------- */
     $userCounts = ['admin' => 0, 'staff' => 0, 'customer' => 0];
     foreach ($pdo->query("SELECT role, COUNT(*) AS cnt FROM users GROUP BY role") as $row) {
         $userCounts[$row['role']] = (int)$row['cnt'];
     }
     $totalUsers = array_sum($userCounts);
 
-    /* ---------- Card totals (orders from the last 30 days) ---------- */
     $stmt = $pdo->prepare("SELECT COUNT(*) AS orders, COALESCE(SUM(total), 0) AS revenue FROM orders WHERE created_at >= :start");
     $stmt->execute([':start' => $startTs]);
     $t = $stmt->fetch();
     $totalOrders  = (int)$t['orders'];
     $totalRevenue = round((float)$t['revenue'], 2);
 
-    /* ---------- Revenue per restaurant (last 30 days) ---------- */
     $stmt = $pdo->prepare(
         "SELECT r.id, r.name, COALESCE(SUM(o.total), 0) AS revenue
          FROM restaurants r
@@ -63,7 +55,6 @@ try {
         $revenueData[]     = round((float)$row['revenue'], 2);
     }
 
-    /* ---------- Orders per day (last 30 days) ---------- */
     $stmt = $pdo->prepare(
         "SELECT DATE(created_at) AS day, COUNT(*) AS cnt
          FROM orders

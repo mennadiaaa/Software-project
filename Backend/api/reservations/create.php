@@ -1,6 +1,4 @@
 <?php
-/* POST /api/reservations/create.php
-   New bookings are saved as 'pending' until a staff member accepts them. */
 require_once __DIR__ . '/../api_helpers.php';
 require_once __DIR__ . '/../../mail/mailer.php';
 
@@ -51,7 +49,6 @@ try {
         $seating = null;
     }
 
-    // pending + accepted ('upcoming') both hold a place
     $s = $pdo->prepare("SELECT COUNT(*) FROM reservations
         WHERE user_id = ? AND date = ? AND status IN ('pending','upcoming') AND start_hour < ? AND end_hour > ?");
     $s->execute([$uid, $dateStr, $end, $start]);

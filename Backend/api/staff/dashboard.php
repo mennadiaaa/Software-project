@@ -1,9 +1,7 @@
 <?php
-// GET -> live data for the staff dashboard and sidebar badges
-require_once __DIR__ . '/../orders/common.php';   // staff_restaurant(), getDB(), json_out(), require_method()
+require_once __DIR__ . '/../orders/common.php';   
 require_method('GET');
 
-// Same timezone create.php uses, so "today" means the same thing everywhere
 date_default_timezone_set('Africa/Cairo');
 $today = date('Y-m-d');
 
@@ -17,10 +15,6 @@ function rows(PDO $db, string $sql, array $params): array {
     return $st->fetchAll();
 }
 
-/* Reservations shown on the dashboard:
-   - today: every live status
-   - later: ALL pending requests (so a new booking always appears) and
-            accepted ones for the next 14 days */
 $reservations = rows($db,
     "SELECT r.ref_code, r.date, r.start_hour, r.end_hour, r.guests, r.seating, r.status,
             (r.date = ?) AS is_today,
@@ -39,8 +33,6 @@ $reservations = rows($db,
 foreach ($reservations as &$r) { $r['is_today'] = (bool)$r['is_today']; }
 unset($r);
 
-/* Tables. guest_name needs migration.sql; if the column isn't there yet,
-   fall back so the dashboard still loads. */
 try {
     $tables = rows($db,
         'SELECT table_number, seats, status, guest_name FROM tables WHERE restaurant_id = ? ORDER BY table_number',
@@ -57,8 +49,6 @@ $requests = rows($db,
       WHERE restaurant_id = ? AND status = 'pending' AND date >= ?",
     [$rid, $today]);
 
-/* Special requests: if the `requests` table doesn't exist yet, show 0
-   instead of crashing the whole dashboard. */
 $specialCount = 0;
 try {
     $special = rows($db,

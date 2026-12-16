@@ -41,7 +41,6 @@ if (strlen($password) < 8) {
     exit;
 }
 
-// Only staff and admin accounts can be added here
 if (!in_array($role, ['admin', 'staff'], true)) {
     http_response_code(400);
     echo json_encode(['error' => 'Invalid role']);
@@ -50,7 +49,6 @@ if (!in_array($role, ['admin', 'staff'], true)) {
 
 $pdo = getDB();
 
-// Check duplicate email
 $chk = $pdo->prepare("SELECT id FROM users WHERE email = ?");
 $chk->execute([$email]);
 if ($chk->fetch()) {
@@ -59,7 +57,6 @@ if ($chk->fetch()) {
     exit;
 }
 
-// Staff assignment must point at a real restaurant
 if ($role === 'staff' && $restaurantId) {
     $rchk = $pdo->prepare("SELECT id FROM restaurants WHERE id = ?");
     $rchk->execute([$restaurantId]);
@@ -79,7 +76,6 @@ try {
     $stmt->execute([$firstName, $lastName, $email, $hash, $role]);
     $newId = (int)$pdo->lastInsertId();
 
-    // If staff, insert staff_assignment
     if ($role === 'staff' && $restaurantId) {
         $sa = $pdo->prepare("INSERT INTO staff_assignments (user_id, restaurant_id) VALUES (?, ?)");
         $sa->execute([$newId, $restaurantId]);

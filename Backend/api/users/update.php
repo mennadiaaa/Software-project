@@ -44,7 +44,6 @@ if ($newPassword !== '' && strlen($newPassword) < 8) {
 
 $pdo = getDB();
 
-// Does the user exist, and what is their current role?
 $cur = $pdo->prepare("SELECT role FROM users WHERE id = ?");
 $cur->execute([$id]);
 $currentRole = $cur->fetchColumn();
@@ -54,7 +53,6 @@ if ($currentRole === false) {
     exit;
 }
 
-// Don't let the system end up with no admin / admin lock themselves out
 if ($currentRole === 'admin' && $role !== 'admin') {
     $admins = (int)$pdo->query("SELECT COUNT(*) FROM users WHERE role = 'admin'")->fetchColumn();
     if ($id === (int)$_SESSION['user_id'] || $admins <= 1) {
@@ -64,7 +62,6 @@ if ($currentRole === 'admin' && $role !== 'admin') {
     }
 }
 
-// Check email not taken by another user
 $chk = $pdo->prepare("SELECT id FROM users WHERE email = ? AND id != ?");
 $chk->execute([$email, $id]);
 if ($chk->fetch()) {
@@ -73,7 +70,6 @@ if ($chk->fetch()) {
     exit;
 }
 
-// Staff assignment must point at a real restaurant
 if ($role === 'staff' && $restaurantId) {
     $rchk = $pdo->prepare("SELECT id FROM restaurants WHERE id = ?");
     $rchk->execute([$restaurantId]);
@@ -95,7 +91,6 @@ try {
         $stmt->execute([$firstName, $lastName, $email, $role, $id]);
     }
 
-    // Update staff_assignments
     $pdo->prepare("DELETE FROM staff_assignments WHERE user_id = ?")->execute([$id]);
     if ($role === 'staff' && $restaurantId) {
         $sa = $pdo->prepare("INSERT INTO staff_assignments (user_id, restaurant_id) VALUES (?, ?)");

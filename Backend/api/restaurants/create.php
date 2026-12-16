@@ -13,7 +13,6 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-// Admin only
 if (empty($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
     http_response_code(403);
     echo json_encode(['success' => false, 'error' => 'Forbidden: admin access required']);
@@ -36,8 +35,6 @@ if (!$name) {
     exit;
 }
 
-// Any category is allowed now (the customer sidebar picks new ones up automatically).
-// Normalise spacing/casing so "italian" and "Italian " don't become two categories.
 $category = preg_replace('/\s+/', ' ', $category);
 $category = $category === '' ? 'International' : mb_convert_case($category, MB_CASE_TITLE, 'UTF-8');
 if (mb_strlen($category) > 100) {
