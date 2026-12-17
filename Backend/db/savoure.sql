@@ -158,6 +158,19 @@ CREATE TABLE loyalty_transactions (
     CONSTRAINT fk_lt_order FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- -----------------------------------------------------------
+-- TABLE: password_resets  (forgot-password feature)
+-- -----------------------------------------------------------
+CREATE TABLE password_resets (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    user_id    INT NOT NULL,
+    token_hash CHAR(64) NOT NULL,
+    expires_at DATETIME NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX (token_hash),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 
 INSERT INTO restaurants (id, name, cuisine, category, address, hours, rating, description, image_url) VALUES
 (1, 'The Revolving Restaurant', 'International', 'International',
@@ -289,4 +302,3 @@ INSERT INTO tables (restaurant_id, table_number, seats) VALUES
 INSERT INTO tables (restaurant_id, table_number, seats) VALUES
 (3,1,2),(3,2,4),(3,3,2),(3,4,6),(3,5,4),(3,6,2),
 (3,7,8),(3,8,4),(3,9,2),(3,10,4),(3,11,6),(3,12,2);
-

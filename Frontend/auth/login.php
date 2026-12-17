@@ -39,6 +39,7 @@
                     </button>
                 </div>
             </div>
+            <p style="margin:6px 0 0;font-size:.8rem;"><a href="forgot_password.php">Forgot password?</a></p>
             <p id="login-error" style="color:#8B2635;font-size:.8rem;"></p>
         </div>
         <div class="modal-foot">
