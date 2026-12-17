@@ -37,8 +37,9 @@ $stmtS->execute([$restaurant['id']]);
 $sections = $stmtS->fetchAll();
 
 $stmtI = $pdo->prepare(
-    'SELECT id, name, description, price FROM menu_items
+    'SELECT id, name, description, price, stock_qty FROM menu_items
       WHERE section_id = ? AND is_available = 1
+        AND (stock_qty IS NULL OR stock_qty > 0)
       ORDER BY sort_order ASC, id ASC'
 );
 
@@ -53,6 +54,7 @@ foreach ($sections as $section) {
             'name'        => $item['name'],
             'description' => $item['description'],
             'price'       => (float)$item['price'],
+            'stock_qty'   => $item['stock_qty'] === null ? null : (int)$item['stock_qty'],
         ];
     }, $items);
 

@@ -1,43 +1,8 @@
-/**
- * Savouré — Restaurant Menu + In-Page Cart (Phase 1: localStorage)
- * - Menu data sourced from Backend API (no static MENU_DATA object).
+/* Savouré — Restaurant Menu + In-Page Cart (Database-backed orders)
+ * - Menu data sourced from Backend API.
  * - Cart is namespaced per customer: savoure_cart::<customerId>
- * - Pre-orders are written to a shared array (savoure_preorders) so staff can read them.
- * - Pickup-only for now. Order placement will later POST to Backend/api/orders.
+ * - Availability is enforced server-side (is_available = 1 AND stock_qty > 0).
  */
-
-const ORDERS_KEY = 'savoure_preorders';
-
-/* ---------- Loyalty points: 1 EGP paid = 1 pt earned · 100 pts = 1 EGP credit ---------- */
-const POINTS_PER_CREDIT_EGP = 100;
-const loyalty = { points: 0, loaded: false, use: false };
-
-async function loadLoyalty() {
-    try {
-        const res  = await fetch('/Software-project/Backend/api/loyalty/balance.php', { credentials: 'same-origin' });
-        const data = await res.json();
-        if (res.ok && data.success) {
-            loyalty.points = Number(data.points) || 0;
-            loyalty.loaded = true;
-        }
-    } catch (e) { console.error('Could not load loyalty points', e); }
-    renderCart();
-}
-
-function toggleUsePoints(checked) {
-    loyalty.use = !!checked;
-    renderCart();
-}
-
-/** Credit (whole EGP) the customer can use on an order of `subtotal` EGP. */
-function creditFor(subtotal) {
-    return Math.max(0, Math.min(Math.floor(loyalty.points / POINTS_PER_CREDIT_EGP), Math.floor(subtotal)));
-}
-
-function updateSidebarPoints() {
-    const el = document.querySelector('.customer-chip .staff-branch');
-    if (el) el.innerHTML = '<i class="fa-solid fa-gem"></i> ' + loyalty.points.toLocaleString() + ' Pts';
-}
 
 /* ---------- Per-customer storage keys ---------- */
 function currentCustomer() {
@@ -90,7 +55,6 @@ async function renderMenu() {
     const container = document.getElementById('menu-container');
     if (!container) return;
 
-    // Determine restaurant name from URL param or window global
     const params         = new URLSearchParams(window.location.search);
     const restaurantName = params.get('restaurant') || window.SAVOURE_RESTAURANT || '';
 
@@ -99,7 +63,6 @@ async function renderMenu() {
         return;
     }
 
-    // Store on window so cart functions can reference it
     window.SAVOURE_RESTAURANT = restaurantName;
 
     try {
@@ -115,13 +78,11 @@ async function renderMenu() {
             return;
         }
 
-        // Update hero titles if present
         const heroTitle   = document.getElementById('menu-hero-title');
         const heroCuisine = document.getElementById('menu-hero-cuisine');
         if (heroTitle)   heroTitle.textContent   = data.restaurant_name;
         if (heroCuisine) heroCuisine.textContent = data.cuisine;
 
-        // Build menu HTML
         let html = '';
         (data.sections || []).forEach(section => {
             const iconClass = section.icon || 'fa-utensils';
@@ -129,10 +90,14 @@ async function renderMenu() {
             html += `<div class="menu-grid">`;
             (section.items || []).forEach(item => {
                 const safeName = item.name.replace(/'/g, "\\'");
+                const lowStock = item.stock_qty !== null && item.stock_qty !== undefined && item.stock_qty > 0 && item.stock_qty <= 3;
+                const stockBadge = lowStock
+                    ? `<span style="display:inline-block;margin-left:8px;padding:2px 8px;border-radius:20px;background:#FEF3C7;color:#B5860D;font-size:.62rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;">Only ${item.stock_qty} left</span>`
+                    : '';
                 html += `
                     <div class="menu-item">
                         <div class="menu-item-info">
-                            <div class="menu-item-name">${item.name}</div>
+                            <div class="menu-item-name">${item.name}${stockBadge}</div>
                             <div class="menu-item-desc">${item.description}</div>
                             <div class="menu-item-price">${Number(item.price).toLocaleString()} EGP <small>per person</small></div>
                         </div>
@@ -219,14 +184,8 @@ function renderCart() {
 
     if (countEl)    countEl.textContent    = totalQty;
     if (fabCountEl) fabCountEl.textContent = totalQty;
-    const available = creditFor(totalPrice);
-    if (available === 0) loyalty.use = false;           // nothing to apply (empty cart or < 100 pts)
-    const credit    = loyalty.use ? available : 0;
-    const payable   = totalPrice - credit;
-
-    if (totalEl)    totalEl.textContent    = payable.toLocaleString() + ' EGP';
+    if (totalEl)    totalEl.textContent    = totalPrice.toLocaleString() + ' EGP';
     if (placeBtn)   placeBtn.disabled      = totalQty === 0;
-    renderLoyaltyBox(totalPrice, available, credit, payable);
 
     if (!bodyEl) return;
 
@@ -261,39 +220,6 @@ function renderCart() {
     });
 }
 
-function renderLoyaltyBox(subtotal, available, credit, payable) {
-    const box   = document.getElementById('loyalty-box');
-    if (!box) return;
-    const cb    = document.getElementById('use-points');
-    const label = document.getElementById('loyalty-label');
-    const sub   = document.getElementById('loyalty-sub');
-    const subRow    = document.getElementById('cart-subtotal-row');
-    const creditRow = document.getElementById('cart-credit-row');
-    const earnNote  = document.getElementById('earn-note');
-
-    box.style.display = loyalty.loaded ? 'block' : 'none';
-    if (cb) { cb.checked = loyalty.use; cb.disabled = available === 0; }
-
-    const bal = loyalty.points.toLocaleString();
-    if (label) label.textContent = available > 0
-        ? `Use my points (${bal} pts = ${Math.floor(loyalty.points / POINTS_PER_CREDIT_EGP).toLocaleString()} EGP)`
-        : `Use my points (${bal} pts)`;
-    if (sub) sub.textContent = loyalty.use
-        ? `Using ${(credit * POINTS_PER_CREDIT_EGP).toLocaleString()} pts for ${credit.toLocaleString()} EGP off.`
-        : (loyalty.points < POINTS_PER_CREDIT_EGP
-            ? `Every ${POINTS_PER_CREDIT_EGP} points = 1 EGP credit. Earn 1 point per EGP you pay.`
-            : (subtotal > 0 ? '' : 'Add dishes to use your credit.'));
-
-    if (subRow)    subRow.style.display    = credit > 0 ? 'flex' : 'none';
-    if (creditRow) creditRow.style.display = credit > 0 ? 'flex' : 'none';
-    if (credit > 0) {
-        document.getElementById('cart-subtotal').textContent = subtotal.toLocaleString() + ' EGP';
-        document.getElementById('cart-credit').textContent   = '− ' + credit.toLocaleString() + ' EGP';
-    }
-    if (earnNote) earnNote.textContent = payable >= 1
-        ? `You'll earn ${Math.floor(payable).toLocaleString()} points when your order is served.` : '';
-}
-
 /* ---------- Place pre-order (pickup only) ---------- */
 async function placePreOrder() {
     const restaurantCart = getRestaurantCart();
@@ -320,7 +246,6 @@ async function placePreOrder() {
                 type: 'pickup',
                 items: items,
                 total: total,
-                use_points: loyalty.use,
                 pickup_time: pickupTime
             })
         });
@@ -330,14 +255,8 @@ async function placePreOrder() {
             return;
         }
 
-        if (data.points_balance !== null && data.points_balance !== undefined) {
-            loyalty.points = Number(data.points_balance);
-            updateSidebarPoints();
-        }
-        loyalty.use = false;
-
         clearRestaurantCart();
-        showConfirmation({ id: '#' + data.order_id, pickupTime, discount: data.discount, pointsUsed: data.points_used, toEarn: data.points_to_earn }, Number(data.total));
+        showConfirmation({ id: '#' + data.order_id, pickupTime }, total);
     } catch (e) {
         showMenuToast('Network error placing pre-order.', 'error');
     }
@@ -363,15 +282,10 @@ function showConfirmation(order, total) {
                 <div style="font-family:var(--serif);font-size:1.1rem;font-weight:700;color:var(--gold-dk);">
                     ${total.toLocaleString()} EGP
                 </div>
-                ${order.discount > 0 ? `<div style="font-size:.75rem;color:#2D7A5F;margin-top:8px;">
-                    <i class="fa-solid fa-gem"></i> ${Number(order.pointsUsed).toLocaleString()} points saved you ${Number(order.discount).toLocaleString()} EGP</div>` : ''}
-                ${order.toEarn > 0 ? `<div style="font-size:.75rem;color:var(--charcoal);opacity:.7;margin-top:6px;">
-                    You'll earn ${Number(order.toEarn).toLocaleString()} points once it's served.</div>` : ''}
             </div>`;
     }
     if (foot) foot.style.display = 'none';
 
-    // Restore cart UI after a few seconds
     setTimeout(() => {
         if (foot) foot.style.display = 'block';
         renderCart();
@@ -405,7 +319,6 @@ function showMenuToast(msg, type = 'success') {
 
 /* ---------- Init ---------- */
 document.addEventListener('DOMContentLoaded', () => {
-    renderMenu();   // async – fetches from API, then renders
+    renderMenu();
     renderCart();
-    loadLoyalty();  // async – then re-renders the cart with the points box
 });

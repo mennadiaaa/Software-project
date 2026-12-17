@@ -19,7 +19,6 @@ function esc(s) {
 function fmtPrice(p) {
     return Number(p).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 }
-// Seed data uses a few names that don't exist in Font Awesome Free 6 — mapped for display only.
 const ICON_ALIASES = { 'cake': 'cake-candles', 'magic': 'wand-magic-sparkles', 'soup': 'bowl-food', 'chef-hat': 'kitchen-set' };
 function iconClass(icon) {
     let clean = String(icon || '').replace(/^fa-(solid|regular)\s+/, '').replace(/^fa-/, '').trim().toLowerCase();
@@ -48,6 +47,7 @@ async function apiGet(path) {
     return data;
 }
 async function apiPost(path, body) {
+    console.log('[adminMenu] POST', path, body);   // dev helper — remove after debugging
     const res = await fetch(API + path, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -55,6 +55,7 @@ async function apiPost(path, body) {
         body: JSON.stringify(body),
     });
     const data = await res.json().catch(() => ({}));
+    console.log('[adminMenu] RESP', path, res.status, data);   // dev helper — remove after debugging
     if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
     return data;
 }
@@ -177,27 +178,60 @@ function renderItems() {
         return;
     }
 
-    panel.innerHTML = section.items.map((it, i) => `
-        <div class="item-row" data-id="${it.id}">
-            <div>
-                <div class="item-name">${esc(it.name)}</div>
-                ${it.description ? `<div class="item-desc">${esc(it.description)}</div>` : ''}
-            </div>
-            <div class="item-price">${fmtPrice(it.price)} EGP</div>
-            <div>
-                <button type="button" class="avail-pill ${it.is_available ? 'on' : 'off'}" data-action="toggle">
-                    <i class="fa-solid fa-${it.is_available ? 'circle-check' : 'circle-xmark'}"></i>
-                    ${it.is_available ? 'Available' : 'Hidden'}
-                </button>
-            </div>
-            <div class="item-actions">
-                <button type="button" class="item-reorder-btn" title="Move up" data-action="up" ${i === 0 ? 'disabled' : ''}><i class="fa-solid fa-arrow-up"></i></button>
-                <button type="button" class="item-reorder-btn" title="Move down" data-action="down" ${i === section.items.length - 1 ? 'disabled' : ''}><i class="fa-solid fa-arrow-down"></i></button>
-                <button type="button" class="item-reorder-btn" title="Edit" data-action="edit"><i class="fa-solid fa-pen"></i></button>
-                <button type="button" class="item-reorder-btn" title="Delete" data-action="delete"><i class="fa-solid fa-trash-can"></i></button>
-            </div>
+   panel.innerHTML = section.items.map((it, i) => {
+    // Effective availability: an item is "sold out" when is_available = 0 OR stock_qty = 0
+    const isSoldOut = it.stock_qty !== null && it.stock_qty !== undefined && it.stock_qty === 0;
+    const isHidden  = !it.is_available;
+    const effectiveUnavailable = isSoldOut || isHidden;
+
+    // Pill state: shows what the customer would experience
+    // - Available (green): is_available = 1 AND (stock null OR stock > 0)
+    // - Hidden (red):      is_available = 0
+    // - Sold out (red):    stock_qty = 0
+    let pillText, pillClass, pillIcon;
+    if (isHidden) {
+        pillText = 'Hidden'; pillClass = 'off'; pillIcon = 'circle-xmark';
+    } else if (isSoldOut) {
+        pillText = 'Sold out'; pillClass = 'off'; pillIcon = 'circle-xmark';
+    } else {
+        pillText = 'Available'; pillClass = 'on'; pillIcon = 'circle-check';
+    }
+
+    // Secondary line under the pill
+    let stockHtml = '';
+    if (it.stock_qty !== null && it.stock_qty !== undefined) {
+        if (it.stock_qty === 0) {
+            // No duplicate "Sold out" line — the pill already says it
+            stockHtml = '';
+        } else {
+            stockHtml = `<div class="stock-label ${it.stock_qty <= 3 ? 'low' : 'ok'}">${it.stock_qty} in stock</div>`;
+        }
+    } else {
+        stockHtml = `<div class="stock-label none">Unlimited</div>`;
+    }
+
+    return `
+    <div class="item-row ${effectiveUnavailable ? 'is-unavailable' : ''}" data-id="${it.id}">
+        <div>
+            <div class="item-name">${esc(it.name)}</div>
+            ${it.description ? `<div class="item-desc">${esc(it.description)}</div>` : ''}
         </div>
-    `).join('');
+        <div class="item-price">${fmtPrice(it.price)} EGP</div>
+        <div class="avail-col">
+            <button type="button" class="avail-pill ${pillClass}" data-action="toggle" title="${isHidden ? 'Click to show on customer menu' : (isSoldOut ? 'Click to toggle visibility' : 'Click to hide from customer menu')}">
+                <i class="fa-solid fa-${pillIcon}"></i>
+                ${pillText}
+            </button>
+            ${stockHtml}
+        </div>
+        <div class="item-actions">
+            <button type="button" class="item-reorder-btn" title="Move up" data-action="up" ${i === 0 ? 'disabled' : ''}><i class="fa-solid fa-arrow-up"></i></button>
+            <button type="button" class="item-reorder-btn" title="Move down" data-action="down" ${i === section.items.length - 1 ? 'disabled' : ''}><i class="fa-solid fa-arrow-down"></i></button>
+            <button type="button" class="item-reorder-btn" title="Edit" data-action="edit"><i class="fa-solid fa-pen"></i></button>
+            <button type="button" class="item-reorder-btn" title="Delete" data-action="delete"><i class="fa-solid fa-trash-can"></i></button>
+        </div>
+    </div>`;
+}).join('');
 
     panel.querySelectorAll('.item-row').forEach(row => {
         const id = Number(row.dataset.id);
@@ -289,7 +323,6 @@ async function moveSection(id, delta) {
     [reordered[idx], reordered[newIdx]] = [reordered[newIdx], reordered[idx]];
     const orderedIds = reordered.map(s => s.id);
 
-    // Optimistic re-render
     state.sections = reordered;
     renderSections();
 
@@ -309,6 +342,8 @@ function openItemModal(id = null) {
     document.getElementById('item-modal-title').textContent = isEdit ? 'Edit Item' : 'Add Item';
     document.getElementById('item-submit-btn').textContent = isEdit ? 'Save Changes' : 'Create Item';
 
+    const stockEl = document.getElementById('item-stock');
+
     if (isEdit) {
         const s = state.sections.find(x => x.id === state.activeSectionId);
         const it = s.items.find(x => x.id === id);
@@ -316,9 +351,13 @@ function openItemModal(id = null) {
         document.getElementById('item-desc').value = it.description || '';
         document.getElementById('item-price').value = it.price;
         document.getElementById('item-avail').value = it.is_available ? '1' : '0';
+        if (stockEl) {
+            stockEl.value = (it.stock_qty === null || it.stock_qty === undefined) ? '' : it.stock_qty;
+        }
     } else {
         document.getElementById('item-form').reset();
         document.getElementById('item-avail').value = '1';
+        if (stockEl) stockEl.value = '';
     }
     document.getElementById('item-modal').classList.add('open');
     setTimeout(() => document.getElementById('item-name').focus(), 50);
@@ -335,23 +374,43 @@ async function submitItem(e) {
     const price = document.getElementById('item-price').value;
     const is_available = Number(document.getElementById('item-avail').value);
 
+    const stockEl = document.getElementById('item-stock');
+    let stock_qty;
+    if (stockEl) {
+        const stockRaw = stockEl.value.trim();
+        if (stockRaw === '') {
+            stock_qty = null;
+        } else {
+            const parsed = Number(stockRaw);
+            if (isNaN(parsed) || parsed < 0) {
+                return showToast('Stock quantity must be a non-negative number.', 'error');
+            }
+            stock_qty = Math.floor(parsed);
+        }
+    } else {
+        stock_qty = null;
+    }
+
     if (!name) return showToast('Item name is required.', 'error');
     if (!price || Number(price) <= 0) return showToast('Price must be greater than 0.', 'error');
 
     const btn = document.getElementById('item-submit-btn');
     btn.disabled = true;
     try {
+        const payload = {
+            name,
+            description,
+            price: Number(price),
+            is_available,
+            stock_qty,
+        };
         if (state.editingItemId === null) {
-            await apiPost('/menu/items_create.php', {
-                section_id: state.activeSectionId,
-                name, description, price: Number(price), is_available,
-            });
+            payload.section_id = state.activeSectionId;
+            await apiPost('/menu/items_create.php', payload);
             showToast('Item created.', 'success');
         } else {
-            await apiPost('/menu/items_update.php', {
-                id: state.editingItemId,
-                name, description, price: Number(price), is_available,
-            });
+            payload.id = state.editingItemId;
+            await apiPost('/menu/items_update.php', payload);
             showToast('Item updated.', 'success');
         }
         closeItemModal();
@@ -385,6 +444,7 @@ async function toggleItemAvailability(id) {
             description: it.description || '',
             price: it.price,
             is_available: it.is_available ? 0 : 1,
+            stock_qty: it.stock_qty === undefined ? null : it.stock_qty,
         });
         await loadMenu();
     } catch (err) {

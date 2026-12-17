@@ -51,17 +51,25 @@ $initial_restaurant = isset($_GET['restaurant_id']) ? (int)$_GET['restaurant_id'
         .sec-row .sec-btn:disabled { opacity: .3; cursor: not-allowed; }
         .sec-row .sec-btn.danger:hover:not(:disabled) { background: #FDEAEC; border-color: #8B2635; color: #8B2635; }
 
-        .item-row { display: grid; grid-template-columns: 1fr 120px 90px 120px; gap: 12px; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--cream); }
+        .item-row { display: grid; grid-template-columns: 1fr 120px 140px 140px; gap: 12px; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--cream); }
         .item-row:last-child { border-bottom: none; }
         .item-row:hover { background: var(--ivory); }
         .item-name { font-family: var(--serif); font-size: 1rem; font-weight: 600; color: var(--navy); line-height: 1.2; }
         .item-desc { font-size: .78rem; color: var(--charcoal); opacity: .7; margin-top: 2px; line-height: 1.4; }
         .item-price { font-family: var(--serif); font-size: 1.05rem; font-weight: 700; color: var(--gold-dk); text-align: right; }
         .item-actions { display: flex; gap: 6px; justify-content: flex-end; align-items: center; }
-
-        .avail-pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 20px; font-size: .65rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; border: 1.5px solid transparent; transition: all var(--t); }
+        .item-row.is-unavailable .item-name,
+.item-row.is-unavailable .item-desc,
+.item-row.is-unavailable .item-price { opacity: .55; }
+        .avail-col { text-align: center; }
+        .avail-pill { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 3px 10px; border-radius: 20px; font-size: .65rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; border: 1.5px solid transparent; transition: all var(--t); }
         .avail-pill.on  { background: #EAF5EF; color: #2D7A5F; border-color: rgba(45,122,95,.3); }
         .avail-pill.off { background: #FDEAEC; color: #8B2635; border-color: rgba(139,38,53,.3); }
+        .stock-label { font-size: .68rem; font-weight: 700; margin-top: 5px; letter-spacing: .04em; }
+        .stock-label.ok   { color: #2D7A5F; }
+        .stock-label.low  { color: #A8843E; }
+        .stock-label.out  { color: #8B2635; }
+        .stock-label.none { color: var(--beige); font-weight: 600; font-style: italic; }
 
         .item-reorder-btn { width: 26px; height: 26px; border-radius: 6px; border: 1px solid var(--beige); background: #fff; color: var(--navy); font-size: .7rem; display: flex; align-items: center; justify-content: center; transition: all var(--t); }
         .item-reorder-btn:hover:not(:disabled) { background: var(--cream); border-color: var(--navy); }
@@ -195,6 +203,14 @@ $initial_restaurant = isset($_GET['restaurant_id']) ? (int)$_GET['restaurant_id'
                         </select>
                     </div>
                 </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label" for="item-stock">Stock Quantity (optional)</label>
+                        <input type="number" id="item-stock" class="form-control" min="0" step="1" placeholder="Leave blank for unlimited">
+                        <span class="form-hint">0 = sold out (hidden from customers). Leave blank for unlimited.</span>
+                    </div>
+                    <div class="form-group"></div>
+                </div>
             </div>
             <div class="modal-foot">
                 <button type="button" class="btn btn-ghost" onclick="closeItemModal()">Cancel</button>
@@ -203,7 +219,6 @@ $initial_restaurant = isset($_GET['restaurant_id']) ? (int)$_GET['restaurant_id'
         </form>
     </div>
 </div>
-
 <div class="toast-zone"></div>
 
 <script>

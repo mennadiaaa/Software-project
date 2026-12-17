@@ -35,7 +35,7 @@ foreach ($s->fetchAll() as $row) {
 
 if ($sections) {
     $i = $db->prepare(
-        'SELECT mi.id, mi.section_id, mi.name, mi.description, mi.price, mi.is_available, mi.sort_order
+        'SELECT mi.id, mi.section_id, mi.name, mi.description, mi.price, mi.is_available, mi.stock_qty, mi.sort_order
            FROM menu_items mi
            JOIN menu_sections ms ON ms.id = mi.section_id
           WHERE ms.restaurant_id = ?
@@ -52,6 +52,7 @@ if ($sections) {
             'description'  => $row['description'],
             'price'        => (float)$row['price'],
             'is_available' => (int)$row['is_available'] === 1,
+            'stock_qty'    => $row['stock_qty'] === null ? null : (int)$row['stock_qty'],
             'sort_order'   => (int)$row['sort_order'],
         ];
     }

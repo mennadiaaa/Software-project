@@ -30,6 +30,10 @@ $page = basename($_SERVER['PHP_SELF']);
             <span class="icon"><i class="fa-solid fa-gauge-high"></i></span>
             Dashboard
         </a>
+        <a href="menu.php<?= $staff_param ?>" class="nav-link <?= $page === 'menu.php' ? 'active' : '' ?>">
+    <span class="icon"><i class="fa-solid fa-book-open"></i></span>
+    Menu
+</a>
         <a href="tables.php<?= $staff_param ?>" class="nav-link <?= $page === 'tables.php' ? 'active' : '' ?>">
             <span class="icon"><i class="fa-solid fa-table-cells-large"></i></span>
             Manage Tables
