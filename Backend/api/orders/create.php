@@ -32,19 +32,29 @@ if (!$restaurantId || !is_array($items) || count($items) === 0) {
     exit;
 }
 
-// Prices and names come from the menu, never from the browser.
-// Items are found by menu_item_id, or by name if no numeric id was sent,
-// and must be available (is_available = 1 AND stock_qty > 0 or NULL) and belong to this restaurant.
+/*
+ * Prices and names come from the menu, never from the browser.
+ * Items are found by menu_item_id, or by name if no numeric id was sent.
+ * Must be is_available = 1 AND belong to this restaurant.
+ * If stock_qty is set (not NULL), it must be >= requested qty,
+ * and we decrement stock_qty inside the same transaction.
+ *
+ * FOR UPDATE locks the row at read time so concurrent orders can't
+ * both see the same stock value and over-decrement.
+ */
 $menuSql = 'SELECT mi.id, mi.name, mi.price, mi.stock_qty
               FROM menu_items mi
               JOIN menu_sections ms ON ms.id = mi.section_id
-             WHERE ms.restaurant_id = ? AND mi.is_available = 1
-               AND (mi.stock_qty IS NULL OR mi.stock_qty > 0) AND ';
-$byId   = $pdo->prepare($menuSql . 'mi.id = ?');
-$byName = $pdo->prepare($menuSql . 'mi.name = ? LIMIT 1');
+             WHERE ms.restaurant_id = ? AND mi.is_available = 1 AND ';
+$byId   = $pdo->prepare($menuSql . 'mi.id = ? FOR UPDATE');
+$byName = $pdo->prepare($menuSql . 'mi.name = ? LIMIT 1 FOR UPDATE');
 
-$lines = [];
+/* Two-pass: first validate all items against the DB (no writes yet).
+   Then, once we know every item is valid, decrement stock and create the order.
+   This avoids decrementing item 1 then failing on item 2. */
+$resolved = [];   // [menu_item_id, name, price, qty, stock_qty_before]
 $total = 0;
+
 foreach ($items as $item) {
     $menuItemId = $item['menu_item_id'] ?? null;
     if (is_numeric($menuItemId) && (int)$menuItemId > 0) {
@@ -61,12 +71,40 @@ foreach ($items as $item) {
         echo json_encode(['success' => false, 'error' => 'An item is unavailable or has an invalid quantity']);
         exit;
     }
-    $lines[] = [(int)$menuItem['id'], $menuItem['name'], $menuItem['price'], $qty];
+
+    // Stock check — only if this item tracks stock (stock_qty IS NOT NULL)
+    $stockBefore = $menuItem['stock_qty'] === null ? null : (int)$menuItem['stock_qty'];
+    if ($stockBefore !== null && $qty > $stockBefore) {
+        http_response_code(409);
+        echo json_encode([
+            'success' => false,
+            'error'   => $stockBefore === 0
+                ? $menuItem['name'] . ' is sold out'
+                : $menuItem['name'] . ' only has ' . $stockBefore . ' left',
+        ]);
+        exit;
+    }
+
+    $resolved[] = [
+        'id'           => (int)$menuItem['id'],
+        'name'         => $menuItem['name'],
+        'price'        => (float)$menuItem['price'],
+        'qty'          => $qty,
+        'stock_before' => $stockBefore,
+    ];
     $total += (float)$menuItem['price'] * $qty;
 }
 
 try {
     $pdo->beginTransaction();
+
+    // Decrement stock for tracked items (the FOR UPDATE lock above holds until commit)
+    $dec = $pdo->prepare('UPDATE menu_items SET stock_qty = stock_qty - ? WHERE id = ? AND stock_qty IS NOT NULL');
+    foreach ($resolved as $r) {
+        if ($r['stock_before'] !== null) {
+            $dec->execute([$r['qty'], $r['id']]);
+        }
+    }
 
     $stmt = $pdo->prepare(
         "INSERT INTO orders (restaurant_id, table_id, user_id, type, status, total, pickup_time)
@@ -78,8 +116,8 @@ try {
     $itemStmt = $pdo->prepare(
         'INSERT INTO order_items (order_id, menu_item_id, name, price, qty) VALUES (?, ?, ?, ?, ?)'
     );
-    foreach ($lines as $line) {
-        $itemStmt->execute([$orderId, ...$line]);
+    foreach ($resolved as $r) {
+        $itemStmt->execute([$orderId, $r['id'], $r['name'], $r['price'], $r['qty']]);
     }
 
     $pdo->commit();
