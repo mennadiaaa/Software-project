@@ -8,7 +8,7 @@ $current_customer = [
     'name'       => $loggedInUser ? $loggedInUser['name'] : ($_SESSION['name'] ?? 'Guest'),
     'membership' => 'Member',
     'avatar'     => $loggedInUser ? $loggedInUser['avatar'] : 'G',
-    'loyalty'    => '0 Pts',
+    'loyalty'    => number_format((int)($loggedInUser['loyalty_points'] ?? 0)) . ' Pts',
     'email'      => $loggedInUser['email'] ?? '',
 ];
 $page = basename($_SERVER['PHP_SELF']); 
@@ -53,19 +53,7 @@ $is_restaurant_active = in_array($page, ['allRestaurants.php', 'internationalRes
     </nav>
 
     <div class="sidebar-foot">
-        <!-- Account Switcher -->
-        <!-- <div class="account-switch">
-            <div class="account-switch-title">Switch Guest Account</div>
-            <div class="account-pills">
-                <a href="?customer=sarah" onclick="switchCustomerAccount('sarah', event)" class="acc-pill <?= $customer_id === 'sarah' ? 'active' : '' ?>" title="Sarah Hassan (VIP)">
-                    <span class="acc-dot"></span> Sarah H.
-                </a>
-                <a href="?customer=youssef" onclick="switchCustomerAccount('youssef', event)" class="acc-pill <?= $customer_id === 'youssef' ? 'active' : '' ?>" title="Youssef Ali">
-                    <span class="acc-dot"></span> Youssef A.
-                </a>
-            </div>
-        </div> -->
-
+       
         <a href="profile.php<?= $customer_param ?>"
            class="staff-chip customer-chip"
            title="View my profile"

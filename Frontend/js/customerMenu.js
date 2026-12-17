@@ -8,6 +8,37 @@
 
 const ORDERS_KEY = 'savoure_preorders';
 
+/* ---------- Loyalty points: 1 EGP paid = 1 pt earned · 100 pts = 1 EGP credit ---------- */
+const POINTS_PER_CREDIT_EGP = 100;
+const loyalty = { points: 0, loaded: false, use: false };
+
+async function loadLoyalty() {
+    try {
+        const res  = await fetch('/Software-project/Backend/api/loyalty/balance.php', { credentials: 'same-origin' });
+        const data = await res.json();
+        if (res.ok && data.success) {
+            loyalty.points = Number(data.points) || 0;
+            loyalty.loaded = true;
+        }
+    } catch (e) { console.error('Could not load loyalty points', e); }
+    renderCart();
+}
+
+function toggleUsePoints(checked) {
+    loyalty.use = !!checked;
+    renderCart();
+}
+
+/** Credit (whole EGP) the customer can use on an order of `subtotal` EGP. */
+function creditFor(subtotal) {
+    return Math.max(0, Math.min(Math.floor(loyalty.points / POINTS_PER_CREDIT_EGP), Math.floor(subtotal)));
+}
+
+function updateSidebarPoints() {
+    const el = document.querySelector('.customer-chip .staff-branch');
+    if (el) el.innerHTML = '<i class="fa-solid fa-gem"></i> ' + loyalty.points.toLocaleString() + ' Pts';
+}
+
 /* ---------- Per-customer storage keys ---------- */
 function currentCustomer() {
     return window.SAVOURE_CUSTOMER || 'guest';
@@ -188,8 +219,14 @@ function renderCart() {
 
     if (countEl)    countEl.textContent    = totalQty;
     if (fabCountEl) fabCountEl.textContent = totalQty;
-    if (totalEl)    totalEl.textContent    = totalPrice.toLocaleString() + ' EGP';
+    const available = creditFor(totalPrice);
+    if (available === 0) loyalty.use = false;           // nothing to apply (empty cart or < 100 pts)
+    const credit    = loyalty.use ? available : 0;
+    const payable   = totalPrice - credit;
+
+    if (totalEl)    totalEl.textContent    = payable.toLocaleString() + ' EGP';
     if (placeBtn)   placeBtn.disabled      = totalQty === 0;
+    renderLoyaltyBox(totalPrice, available, credit, payable);
 
     if (!bodyEl) return;
 
@@ -224,6 +261,39 @@ function renderCart() {
     });
 }
 
+function renderLoyaltyBox(subtotal, available, credit, payable) {
+    const box   = document.getElementById('loyalty-box');
+    if (!box) return;
+    const cb    = document.getElementById('use-points');
+    const label = document.getElementById('loyalty-label');
+    const sub   = document.getElementById('loyalty-sub');
+    const subRow    = document.getElementById('cart-subtotal-row');
+    const creditRow = document.getElementById('cart-credit-row');
+    const earnNote  = document.getElementById('earn-note');
+
+    box.style.display = loyalty.loaded ? 'block' : 'none';
+    if (cb) { cb.checked = loyalty.use; cb.disabled = available === 0; }
+
+    const bal = loyalty.points.toLocaleString();
+    if (label) label.textContent = available > 0
+        ? `Use my points (${bal} pts = ${Math.floor(loyalty.points / POINTS_PER_CREDIT_EGP).toLocaleString()} EGP)`
+        : `Use my points (${bal} pts)`;
+    if (sub) sub.textContent = loyalty.use
+        ? `Using ${(credit * POINTS_PER_CREDIT_EGP).toLocaleString()} pts for ${credit.toLocaleString()} EGP off.`
+        : (loyalty.points < POINTS_PER_CREDIT_EGP
+            ? `Every ${POINTS_PER_CREDIT_EGP} points = 1 EGP credit. Earn 1 point per EGP you pay.`
+            : (subtotal > 0 ? '' : 'Add dishes to use your credit.'));
+
+    if (subRow)    subRow.style.display    = credit > 0 ? 'flex' : 'none';
+    if (creditRow) creditRow.style.display = credit > 0 ? 'flex' : 'none';
+    if (credit > 0) {
+        document.getElementById('cart-subtotal').textContent = subtotal.toLocaleString() + ' EGP';
+        document.getElementById('cart-credit').textContent   = '− ' + credit.toLocaleString() + ' EGP';
+    }
+    if (earnNote) earnNote.textContent = payable >= 1
+        ? `You'll earn ${Math.floor(payable).toLocaleString()} points when your order is served.` : '';
+}
+
 /* ---------- Place pre-order (pickup only) ---------- */
 async function placePreOrder() {
     const restaurantCart = getRestaurantCart();
@@ -250,6 +320,7 @@ async function placePreOrder() {
                 type: 'pickup',
                 items: items,
                 total: total,
+                use_points: loyalty.use,
                 pickup_time: pickupTime
             })
         });
@@ -259,8 +330,14 @@ async function placePreOrder() {
             return;
         }
 
+        if (data.points_balance !== null && data.points_balance !== undefined) {
+            loyalty.points = Number(data.points_balance);
+            updateSidebarPoints();
+        }
+        loyalty.use = false;
+
         clearRestaurantCart();
-        showConfirmation({ id: '#' + data.order_id, pickupTime }, total);
+        showConfirmation({ id: '#' + data.order_id, pickupTime, discount: data.discount, pointsUsed: data.points_used, toEarn: data.points_to_earn }, Number(data.total));
     } catch (e) {
         showMenuToast('Network error placing pre-order.', 'error');
     }
@@ -286,6 +363,10 @@ function showConfirmation(order, total) {
                 <div style="font-family:var(--serif);font-size:1.1rem;font-weight:700;color:var(--gold-dk);">
                     ${total.toLocaleString()} EGP
                 </div>
+                ${order.discount > 0 ? `<div style="font-size:.75rem;color:#2D7A5F;margin-top:8px;">
+                    <i class="fa-solid fa-gem"></i> ${Number(order.pointsUsed).toLocaleString()} points saved you ${Number(order.discount).toLocaleString()} EGP</div>` : ''}
+                ${order.toEarn > 0 ? `<div style="font-size:.75rem;color:var(--charcoal);opacity:.7;margin-top:6px;">
+                    You'll earn ${Number(order.toEarn).toLocaleString()} points once it's served.</div>` : ''}
             </div>`;
     }
     if (foot) foot.style.display = 'none';
@@ -326,4 +407,5 @@ function showMenuToast(msg, type = 'success') {
 document.addEventListener('DOMContentLoaded', () => {
     renderMenu();   // async – fetches from API, then renders
     renderCart();
+    loadLoyalty();  // async – then re-renders the cart with the points box
 });

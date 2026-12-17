@@ -122,6 +122,13 @@ $restaurant_name = $_GET['restaurant'] ?? 'The Revolving Restaurant';
 
         .cart-note { font-size: .66rem; color: var(--beige); text-align: center; margin-top: 8px; line-height: 1.4; }
 
+        .loyalty-box { background: var(--cream); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
+        .loyalty-toggle { display: flex; align-items: center; gap: 8px; font-size: .78rem; font-weight: 600; color: var(--navy); cursor: pointer; }
+        .loyalty-toggle input { accent-color: var(--gold-dk); width: 16px; height: 16px; }
+        .loyalty-toggle input:disabled + span { opacity: .55; }
+        .loyalty-sub { font-size: .68rem; color: var(--beige); margin-top: 4px; line-height: 1.4; }
+        .cart-sub-row { display: flex; justify-content: space-between; font-size: .8rem; color: var(--navy); margin-bottom: 8px; }
+        .cart-sub-row.credit { color: #2D7A5F; font-weight: 700; }
         .cart-fab {
             display: none; position: fixed; bottom: 24px; right: 24px; z-index: 400;
             width: 56px; height: 56px; border-radius: 50%;
@@ -173,6 +180,21 @@ $restaurant_name = $_GET['restaurant'] ?? 'The Revolving Restaurant';
                     </div>
 
                     <div class="cart-foot" id="cart-foot">
+                        <div class="loyalty-box" id="loyalty-box" style="display:none;">
+                            <label class="loyalty-toggle">
+                                <input type="checkbox" id="use-points" onchange="toggleUsePoints(this.checked)">
+                                <span id="loyalty-label">Use my points</span>
+                            </label>
+                            <div class="loyalty-sub" id="loyalty-sub"></div>
+                        </div>
+
+                        <div class="cart-sub-row" id="cart-subtotal-row" style="display:none;">
+                            <span>Subtotal</span><span id="cart-subtotal">0 EGP</span>
+                        </div>
+                        <div class="cart-sub-row credit" id="cart-credit-row" style="display:none;">
+                            <span><i class="fa-solid fa-gem"></i> Points credit</span><span id="cart-credit">− 0 EGP</span>
+                        </div>
+
                         <div class="cart-total-row">
                             <span class="cart-total-lbl">Total</span>
                             <span class="cart-total-val" id="cart-total">0 EGP</span>
@@ -193,6 +215,7 @@ $restaurant_name = $_GET['restaurant'] ?? 'The Revolving Restaurant';
                             <i class="fa-solid fa-check"></i> Save Pre-Order
                         </button>
                         <div class="cart-note">Your order will be prepared and waiting for you.</div>
+                        <div class="cart-note" id="earn-note" style="color:var(--gold-dk);font-weight:600;"></div>
                     </div>
                 </aside>
             </div>

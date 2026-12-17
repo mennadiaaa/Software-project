@@ -23,7 +23,10 @@ const place = o => o.type === 'pickup'
 const itemRows = o => o.items.map(it => `
     <div class="order-item"><span class="item-qty">${Number(it.qty)}</span><span>${escapeH(it.name)}</span><span class="item-price">${money(it.price * it.qty)}</span></div>`).join('');
 
-const totalRow = o => `<div class="order-total"><span class="total-label">Total</span><span class="total-val">${money(o.total)}</span></div>`;
+const creditNote = o => Number(o.discount) > 0
+    ? `<div style="font-size:.7rem;color:#2D7A5F;text-align:right;margin-top:4px;"><i class="fa-solid fa-gem"></i> Loyalty credit −${money(o.discount)} (menu price ${money(o.subtotal)})</div>` : '';
+
+const totalRow = o => `<div class="order-total"><span class="total-label">Total</span><span class="total-val">${money(o.total)}</span></div>${creditNote(o)}`;
 
 const buttons = o => `
     <button class="btn btn-danger btn-sm" onclick="setStatus(${Number(o.id)}, 'declined', this)"><i class="fa-solid fa-xmark"></i> Decline</button>
@@ -43,7 +46,7 @@ function preorderCard(o) {
         <div class="po-head"><div class="po-id">#${Number(o.id)}</div><span class="po-type-badge pickup">Pickup</span></div>
         <div class="po-meta">${place(o)}</div>
         <div class="po-items">${itemRows(o)}</div>
-        <div class="po-total"><span class="po-total-lbl">Total</span><span class="po-total-val">${money(o.total)}</span></div>
+        <div class="po-total"><span class="po-total-lbl">Total</span><span class="po-total-val">${money(o.total)}</span></div>${creditNote(o)}
         <div class="po-actions">${buttons(o)}</div>
     </div>`;
 }

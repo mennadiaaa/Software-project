@@ -5,7 +5,7 @@ require_method('GET');
 $restaurant = session_role() === 'admin' ? null : staff_restaurant();
 
 $sql = "SELECT o.id, o.restaurant_id, o.table_id, o.user_id, o.type, o.status, o.total,
-               o.pickup_time, o.created_at, t.table_number,
+               o.subtotal, o.discount, o.points_redeemed, o.pickup_time, o.created_at, t.table_number,
                CONCAT(u.first_name, ' ', u.last_name) AS customer_name
           FROM orders o
           LEFT JOIN tables t ON t.id = o.table_id

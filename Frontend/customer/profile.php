@@ -29,12 +29,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+require_once __DIR__ . '/../../Backend/api/loyalty/loyalty.php';
+$points     = (int)($loggedInUser['loyalty_points'] ?? 0);
+$creditEgp  = loyalty_credit_for_points($points);
+$histStmt   = getDB()->prepare(
+    'SELECT order_id, type, points, created_at FROM loyalty_transactions WHERE user_id = ? ORDER BY id DESC LIMIT 8'
+);
+$histStmt->execute([(int)$loggedInUser['id']]);
+$loyaltyHistory = $histStmt->fetchAll();
+$historyLabels  = ['earn' => 'Earned from order', 'redeem' => 'Used on order', 'refund' => 'Refunded (order declined)'];
+
 $current_customer = [
     'id'         => $customer_id,
     'name'       => $loggedInUser['name'],
     'membership' => 'Member',
     'avatar'     => $loggedInUser['avatar'],
-    'loyalty'    => '0 Pts',
+    'loyalty'    => number_format($points) . ' Pts',
 ];
 
 $form = [
@@ -131,6 +141,16 @@ $form = [
         .alert-success { background: #edfaf4; color: #2a7a5a; border: 1px solid #b8e8d4; }
         .alert-error   { background: #fff2f2; color: #c0415b; border: 1px solid #f5c2cc; }
 
+        .loyalty-card { background:#fff; border:1px solid rgba(0,0,0,.07); border-radius:16px; padding:28px 32px; box-shadow:var(--shadow); margin-bottom:24px; }
+        .loyalty-balance { display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+        .loyalty-balance .pts { font-family:var(--serif); font-size:2.2rem; font-weight:700; color:var(--navy-dk); }
+        .loyalty-balance .worth { font-size:.85rem; font-weight:600; color:var(--gold-dk); }
+        .loyalty-how { font-size:.8rem; color:#888; line-height:1.6; margin:10px 0 0; }
+        .loyalty-hist { list-style:none; margin:18px 0 0; padding:0; border-top:1px solid rgba(0,0,0,.07); }
+        .loyalty-hist li { display:flex; justify-content:space-between; gap:12px; padding:9px 0; font-size:.82rem; color:var(--charcoal); border-bottom:1px solid rgba(0,0,0,.05); }
+        .loyalty-hist .when { display:block; font-size:.7rem; color:#aaa; }
+        .loyalty-hist .plus { color:#2a7a5a; font-weight:700; }
+        .loyalty-hist .minus { color:#c0415b; font-weight:700; }
         .loyalty-badge {
             display: inline-flex; align-items: center; gap: 6px;
             background: rgba(201,169,110,.12); color: var(--gold-dk);
@@ -166,6 +186,31 @@ $form = [
                 <?php if (!empty($errors)): ?>
                     <div class="alert alert-error"><i class="fa-solid fa-triangle-exclamation"></i> <?= implode(' ', array_map('htmlspecialchars', $errors)) ?></div>
                 <?php endif; ?>
+
+                <div class="loyalty-card">
+                    <div class="section-label">Loyalty Points</div>
+                    <div class="loyalty-balance">
+                        <span class="pts"><?= number_format($points) ?> pts</span>
+                        <span class="worth"><i class="fa-solid fa-gem"></i> Worth <?= number_format($creditEgp) ?> EGP credit</span>
+                    </div>
+                    <p class="loyalty-how">
+                        Earn <strong>1 point for every 1 EGP</strong> you pay, added once your order is served.
+                        Every <strong>100 points = 1 EGP</strong> off a future pre-order: tick “Use my points” in your cart.
+                    </p>
+                    <?php if ($loyaltyHistory): ?>
+                        <ul class="loyalty-hist">
+                            <?php foreach ($loyaltyHistory as $h): ?>
+                                <li>
+                                    <span>
+                                        <?= htmlspecialchars($historyLabels[$h['type']] ?? $h['type']) ?><?= $h['order_id'] ? ' #' . (int)$h['order_id'] : '' ?>
+                                        <span class="when"><?= htmlspecialchars(substr($h['created_at'], 0, 16)) ?></span>
+                                    </span>
+                                    <span class="<?= $h['points'] > 0 ? 'plus' : 'minus' ?>"><?= $h['points'] > 0 ? '+' : '' ?><?= number_format((int)$h['points']) ?></span>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    <?php endif; ?>
+                </div>
 
                 <div class="profile-card">
                     <form method="POST" action="profile.php<?= $customer_param ?>">

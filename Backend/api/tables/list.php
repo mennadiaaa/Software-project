@@ -1,6 +1,5 @@
 <?php
-// GET -> every table of the logged-in staff member's restaurant
-require_once __DIR__ . '/../orders/common.php';   // staff_restaurant(), getDB(), json_out(), require_method()
+require_once __DIR__ . '/../orders/common.php';  
 require_method('GET');
 
 $restaurant = staff_restaurant();

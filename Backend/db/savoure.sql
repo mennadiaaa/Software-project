@@ -13,6 +13,7 @@ CREATE TABLE users (
     email         VARCHAR(255) UNIQUE NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
     role          ENUM('admin','staff','customer') DEFAULT 'customer',
+    loyalty_points INT NOT NULL DEFAULT 0,
     created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -80,6 +81,8 @@ CREATE TABLE tables (
     table_number  INT NOT NULL,
     seats         INT NOT NULL,
     status        ENUM('free','reserved','occupied') DEFAULT 'free',
+    guest_name    VARCHAR(100) NULL,
+    note          VARCHAR(255) NULL,
     UNIQUE KEY uq_table_number (restaurant_id, table_number),
     CONSTRAINT fk_tbl_restaurant FOREIGN KEY (restaurant_id) REFERENCES restaurants(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -98,7 +101,7 @@ CREATE TABLE reservations (
     guests        INT NOT NULL DEFAULT 1,
     seating       ENUM('Indoor','Outdoor') NULL,
     notes         TEXT,
-    status        ENUM('upcoming','cancelled','past') DEFAULT 'upcoming',
+    status        ENUM('pending','upcoming','declined','cancelled','past') DEFAULT 'pending',
     created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_res_user       FOREIGN KEY (user_id)       REFERENCES users(id)       ON DELETE SET NULL,
     CONSTRAINT fk_res_restaurant FOREIGN KEY (restaurant_id) REFERENCES restaurants(id) ON DELETE CASCADE
@@ -115,6 +118,10 @@ CREATE TABLE orders (
     type          ENUM('dine-in','pickup') DEFAULT 'dine-in',
     status        ENUM('pending','preparing','ready','served') DEFAULT 'pending',
     total         DECIMAL(10,2),
+    subtotal      DECIMAL(10,2) NULL,
+    discount      DECIMAL(10,2) NOT NULL DEFAULT 0,
+    points_redeemed INT NOT NULL DEFAULT 0,
+    points_settled  TINYINT(1) NOT NULL DEFAULT 0,
     pickup_time   VARCHAR(50) NULL,
     created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_ord_restaurant FOREIGN KEY (restaurant_id) REFERENCES restaurants(id) ON DELETE CASCADE,
@@ -136,14 +143,22 @@ CREATE TABLE order_items (
     CONSTRAINT fk_oi_menuitem  FOREIGN KEY (menu_item_id) REFERENCES menu_items(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-
--- ============================================================
--- SEED DATA
--- ============================================================
-
 -- -----------------------------------------------------------
--- Restaurants
+-- TABLE: loyalty_transactions  (points ledger)
 -- -----------------------------------------------------------
+CREATE TABLE loyalty_transactions (
+    id         INT AUTO_INCREMENT PRIMARY KEY,
+    user_id    INT NOT NULL,
+    order_id   INT NULL,
+    type       ENUM('earn','redeem','refund') NOT NULL,
+    points     INT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_lt_user (user_id, created_at),
+    CONSTRAINT fk_lt_user  FOREIGN KEY (user_id)  REFERENCES users(id)  ON DELETE CASCADE,
+    CONSTRAINT fk_lt_order FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
 INSERT INTO restaurants (id, name, cuisine, category, address, hours, rating, description, image_url) VALUES
 (1, 'The Revolving Restaurant', 'International', 'International',
  'Cairo Tower, Zamalek, Cairo',
@@ -163,13 +178,9 @@ INSERT INTO restaurants (id, name, cuisine, category, address, hours, rating, de
  'A beloved Zamalek neighbourhood bistro blending authentic Egyptian flavours with a modern, welcoming atmosphere.',
  'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=800&q=80');
 
--- -----------------------------------------------------------
--- Users — Admin
--- -----------------------------------------------------------
 INSERT INTO users (first_name, last_name, email, password_hash, role) VALUES
 ('System', 'Admin', 'admin@savoure.com', MD5('AdminSecurePass123!'), 'admin');
 
--- Users — Staff  (IDs will be 2-5)
 INSERT INTO users (first_name, last_name, email, password_hash, role) VALUES
 ('Nour',    'Khalil',  'nour.khalil@revolvingrestaurant.com', MD5('Password123!'), 'staff'),
 ('Tarek',   'Mansour', 'tarek.mansour@lepetitechef.com',      MD5('Password123!'), 'staff'),
@@ -279,32 +290,3 @@ INSERT INTO tables (restaurant_id, table_number, seats) VALUES
 (3,1,2),(3,2,4),(3,3,2),(3,4,6),(3,5,4),(3,6,2),
 (3,7,8),(3,8,4),(3,9,2),(3,10,4),(3,11,6),(3,12,2);
 
--- -----------------------------------------------------------
--- Sample reservations (~6 per restaurant)
--- -----------------------------------------------------------
--- Restaurant 1 — The Revolving Restaurant
-INSERT INTO reservations (ref_code, user_id, restaurant_id, date, start_hour, end_hour, guests, seating, notes, status) VALUES
-('RSV-001', 6, 1, '2026-12-05', 19, 21, 2, 'Indoor',  'Window seat preferred',           'upcoming'),
-('RSV-002', 7, 1, '2026-12-06', 20, 22, 4, 'Indoor',  'Anniversary dinner, surprise cake','upcoming'),
-('RSV-003', 8, 1, '2026-12-07', 18, 20, 2, 'Indoor',  NULL,                              'upcoming'),
-('RSV-004', 9, 1, '2026-11-20', 19, 21, 6, 'Indoor',  'Birthday celebration',            'past'),
-('RSV-005', 6, 1, '2026-11-15', 20, 22, 2, 'Indoor',  NULL,                              'past'),
-('RSV-006', 7, 1, '2026-12-10', 21, 23, 4, 'Indoor',  'Late dinner',                     'upcoming');
-
--- Restaurant 2 — Le Petite Chef
-INSERT INTO reservations (ref_code, user_id, restaurant_id, date, start_hour, end_hour, guests, seating, notes, status) VALUES
-('RSV-007', 6, 2, '2026-12-05', 18, 21, 2, 'Indoor',  'First visit, excited!',           'upcoming'),
-('RSV-008', 8, 2, '2026-12-08', 19, 22, 4, 'Indoor',  'Please note nut allergy',         'upcoming'),
-('RSV-009', 9, 2, '2026-12-09', 17, 20, 2, 'Indoor',  NULL,                              'upcoming'),
-('RSV-010', 7, 2, '2026-11-22', 18, 21, 4, 'Indoor',  NULL,                              'past'),
-('RSV-011', 9, 2, '2026-11-28', 19, 22, 2, 'Indoor',  'Vegetarian menu requested',       'past'),
-('RSV-012', 6, 2, '2026-12-15', 18, 21, 6, 'Indoor',  'Corporate event',                 'upcoming');
-
--- Restaurant 3 — Mo Bistro
-INSERT INTO reservations (ref_code, user_id, restaurant_id, date, start_hour, end_hour, guests, seating, notes, status) VALUES
-('RSV-013', 7, 3, '2026-12-04', 13, 15, 2, 'Outdoor', 'Brunch outing',                   'upcoming'),
-('RSV-014', 8, 3, '2026-12-06', 19, 21, 4, 'Indoor',  NULL,                              'upcoming'),
-('RSV-015', 9, 3, '2026-12-07', 20, 22, 6, 'Outdoor', 'Large group, garden seating',     'upcoming'),
-('RSV-016', 6, 3, '2026-11-18', 12, 14, 2, 'Indoor',  NULL,                              'past'),
-('RSV-017', 7, 3, '2026-11-25', 19, 21, 4, 'Outdoor', NULL,                              'past'),
-('RSV-018', 8, 3, '2026-12-20', 20, 22, 2, 'Indoor',  'Special dietary requirements',    'upcoming');

@@ -17,7 +17,7 @@
     if (avatar) avatar.textContent = data.name.charAt(0).toUpperCase();
     if (nameEl) nameEl.textContent = data.name;
     if (roleEl) roleEl.textContent = 'Member';
-    if (ptsEl && !ptsEl.innerHTML.trim()) ptsEl.innerHTML = '<i class="fa-solid fa-gem"></i> 0 Pts';
+    if (ptsEl && !ptsEl.innerHTML.trim()) ptsEl.innerHTML = '<i class="fa-solid fa-gem"></i> ' + Number(data.loyalty_points || 0).toLocaleString() + ' Pts';
   } catch (e) {
     console.error('Could not load customer session', e);
   }

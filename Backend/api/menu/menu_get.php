@@ -1,9 +1,5 @@
 <?php
-/**
- * GET api/menu/menu_get.php?restaurant_id=1
- * Returns every section of a restaurant with its items (hidden items included),
- * ordered by sort_order. Admin only.
- */
+
 require_once __DIR__ . '/../api_helpers.php';
 require_method('GET');
 require_admin();

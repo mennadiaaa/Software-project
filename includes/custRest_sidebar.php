@@ -8,7 +8,7 @@ $current_customer = [
     'name'       => $loggedInUser ? $loggedInUser['name'] : ($_SESSION['name'] ?? 'Guest'),
     'membership' => 'Member',
     'avatar'     => $loggedInUser ? $loggedInUser['avatar'] : 'G',
-    'loyalty'    => '0 Pts',
+    'loyalty'    => number_format((int)($loggedInUser['loyalty_points'] ?? 0)) . ' Pts',
     'email'      => $loggedInUser['email'] ?? '',
 ];
 $page = basename($_SERVER['PHP_SELF']); 

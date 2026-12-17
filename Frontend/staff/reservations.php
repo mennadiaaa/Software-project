@@ -247,7 +247,7 @@ function toast(msg, type = '') {
 }
 
 load();
-setInterval(load, 30000);   // refresh every 30s so new requests appear
+setInterval(load, 30000);   
 </script>
 </body>
 </html>

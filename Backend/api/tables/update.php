@@ -1,5 +1,4 @@
 <?php
-// POST {table_number, status, guest_name?, note?} -> saves one table of the staff member's restaurant
 require_once __DIR__ . '/../orders/common.php';
 require_method('POST');
 
@@ -15,7 +14,6 @@ if ($number <= 0)                                                json_error('Inv
 if (!in_array($status, ['free', 'reserved', 'occupied'], true))  json_error('Invalid status.');
 if (mb_strlen($guest) > 100 || mb_strlen($note) > 255)           json_error('Guest name or note is too long.');
 
-// A free table has no guest and no note
 if ($status === 'free') { $guest = ''; $note = ''; }
 
 $db = getDB();

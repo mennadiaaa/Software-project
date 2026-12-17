@@ -1,5 +1,4 @@
 <?php
-// GET -> full menu tree for one restaurant (sections + items, including unavailable)
 require_once __DIR__ . '/../api_helpers.php';
 require_method('GET');
 require_admin();

@@ -5,17 +5,14 @@ if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
 
 require_once __DIR__ . '/../Backend/db/connection.php';
 
-/**
- * Fetch the currently logged-in user from MySQL using $_SESSION['user_id'].
- * Returns null if not logged in or not found.
- */
+
 function savoure_get_logged_in_user(): ?array {
     if (empty($_SESSION['user_id'])) {
         return null;
     }
 
     $pdo = getDB();
-    $stmt = $pdo->prepare('SELECT id, first_name, last_name, email, role, created_at FROM users WHERE id = ? LIMIT 1');
+    $stmt = $pdo->prepare('SELECT id, first_name, last_name, email, role, loyalty_points, created_at FROM users WHERE id = ? LIMIT 1');
     $stmt->execute([(int)$_SESSION['user_id']]);
     $user = $stmt->fetch();
 
@@ -52,10 +49,7 @@ function savoure_get_logged_in_user(): ?array {
     return $user;
 }
 
-/**
- * Update the currently logged-in user's name, email, and optionally password in MySQL.
- * Returns array of error strings (empty on success).
- */
+
 function savoure_update_logged_in_profile(int $userId, string $fullName, string $email, string $password = '', string $password2 = ''): array {
     $errors = [];
     if ($fullName === '') $errors[] = 'Name is required.';
@@ -78,7 +72,6 @@ function savoure_update_logged_in_profile(int $userId, string $fullName, string 
 
     $pdo = getDB();
 
-    // Check email uniqueness excluding current user
     $chk = $pdo->prepare('SELECT id FROM users WHERE email = ? AND id != ? LIMIT 1');
     $chk->execute([$email, $userId]);
     if ($chk->fetch()) {

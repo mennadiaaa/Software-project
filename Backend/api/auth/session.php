@@ -19,6 +19,13 @@ $data = [
     'name'          => $_SESSION['name'],
 ];
 
+if (($_SESSION['role'] ?? '') === 'customer') {
+    require_once __DIR__ . '/../../db/connection.php';
+    $ptsStmt = getDB()->prepare('SELECT loyalty_points FROM users WHERE id = ?');
+    $ptsStmt->execute([$_SESSION['user_id']]);
+    $data['loyalty_points'] = (int)$ptsStmt->fetchColumn();
+}
+
 if (!empty($_SESSION['restaurant_id'])) {
     $data['restaurant_id']   = $_SESSION['restaurant_id'];
     $data['restaurant_name'] = $_SESSION['restaurant_name'];
