@@ -1,5 +1,4 @@
-
-+-- Run once on savoure_db.
+-- Run once on savoure_db.
 CREATE TABLE IF NOT EXISTS requests (
     id             INT AUTO_INCREMENT PRIMARY KEY,
     reservation_id INT NOT NULL UNIQUE,

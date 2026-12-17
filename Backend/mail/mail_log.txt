@@ -18,3 +18,6 @@
 [2026-12-17 16:21:57] received RSV-001 to sarah.hassan@example.com -> SENT | 200 OK
 [2026-12-17 15:25:27] confirmed RSV-001 to sarah.hassan@example.com -> SENT | 200 OK
 [2026-12-17 16:35:34] received RSV-006 to sarah.hassan@example.com -> SENT | 200 OK
+[2026-12-17 16:50:52] received RSV-007 to habibaj07@gmail.com -> SENT | 200 OK
+[2026-12-17 15:52:29] confirmed RSV-007 to habibaj07@gmail.com -> SENT | 200 OK
+[2026-12-17 17:03:17] received RSV-009 to habibaj07@gmail.com -> SENT | 200 OK
