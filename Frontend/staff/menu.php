@@ -48,7 +48,7 @@ require_once __DIR__ . '/../../includes/staff_context.php';
         .item-desc { font-size: .78rem; color: var(--charcoal); opacity: .7; margin-top: 2px; line-height: 1.4; }
         .item-price { font-family: var(--serif); font-size: 1.05rem; font-weight: 700; color: var(--gold-dk); text-align: right; }
 
-        .avail-pill { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 4px 12px; border-radius: 20px; font-size: .68rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; border: 1.5px solid transparent; }
+       .avail-pill { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 4px 12px; border-radius: 20px; font-size: .68rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; border: 1.5px solid transparent; white-space: nowrap; }
         .avail-pill.on  { background: #EAF5EF; color: #2D7A5F; border-color: rgba(45,122,95,.3); }
         .avail-pill.off { background: #FDEAEC; color: #8B2635; border-color: rgba(139,38,53,.3); }
 
