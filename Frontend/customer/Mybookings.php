@@ -9,10 +9,9 @@ require_role('customer');
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>My Bookings · Savouré</title>
     <link rel="stylesheet" href="../styles/customer.css">
-    <link rel="stylesheet" href="../styles/myBookings.css">
+    <link rel="stylesheet" href="../styles/myBookings.css?v=2">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
     <style>
-        /* badge for requests that are waiting for the restaurant */
         .badge.badge-pending { background: #fff4d6; color: #8a6100; }
     </style>
 </head>
@@ -66,6 +65,6 @@ require_role('customer');
 </div>
 
 <div class="toast-zone" id="toast-zone"></div>
-<script src="../js/myBookings.js"></script>
+<script src="../js/myBookings.js?v=2"></script>
 </body>
 </html>
