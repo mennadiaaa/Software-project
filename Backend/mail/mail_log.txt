@@ -1,4 +1,0 @@
-[2026-12-18 11:19:34] received RSV-012 to mennadiaaawad@gmail.com -> SENT | 200 OK
-[2026-12-18 10:20:31] confirmed RSV-012 to mennadiaaawad@gmail.com -> SENT | 200 OK
-[2026-12-18 12:08:35] received RSV-013 to habibaj07@gmail.com -> SENT | 200 OK
-[2026-12-18 11:09:18] confirmed RSV-013 to habibaj07@gmail.com -> SENT | 200 OK
