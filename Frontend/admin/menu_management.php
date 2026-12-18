@@ -65,6 +65,16 @@ $initial_restaurant = isset($_GET['restaurant_id']) ? (int)$_GET['restaurant_id'
         .avail-pill { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 3px 10px; border-radius: 20px; font-size: .65rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; border: 1.5px solid transparent; transition: all var(--t); }
         .avail-pill.on  { background: #EAF5EF; color: #2D7A5F; border-color: rgba(45,122,95,.3); }
         .avail-pill.off { background: #FDEAEC; color: #8B2635; border-color: rgba(139,38,53,.3); }
+    .avail-pill.locked,
+.avail-pill:disabled {
+    cursor: not-allowed;
+    opacity: .85;
+}
+.avail-pill.locked:hover,
+.avail-pill:disabled:hover {
+    transform: none;
+    box-shadow: none;
+}
         .stock-label { font-size: .68rem; font-weight: 700; margin-top: 5px; letter-spacing: .04em; }
         .stock-label.ok   { color: #2D7A5F; }
         .stock-label.low  { color: #A8843E; }

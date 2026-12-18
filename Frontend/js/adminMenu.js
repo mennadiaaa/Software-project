@@ -217,13 +217,17 @@ function renderItems() {
             ${it.description ? `<div class="item-desc">${esc(it.description)}</div>` : ''}
         </div>
         <div class="item-price">${fmtPrice(it.price)} EGP</div>
-        <div class="avail-col">
-            <button type="button" class="avail-pill ${pillClass}" data-action="toggle" title="${isHidden ? 'Click to show on customer menu' : (isSoldOut ? 'Click to toggle visibility' : 'Click to hide from customer menu')}">
-                <i class="fa-solid fa-${pillIcon}"></i>
-                ${pillText}
-            </button>
-            ${stockHtml}
-        </div>
+   <div class="avail-col">
+    <button type="button"
+            class="avail-pill ${pillClass} ${isSoldOut && !isHidden ? 'locked' : ''}"
+            data-action="${isSoldOut && !isHidden ? '' : 'toggle'}"
+            ${isSoldOut && !isHidden ? 'disabled' : ''}
+            title="${(isSoldOut && !isHidden) ? 'Sold out — use Edit to change stock' : (isHidden ? 'Click to show on customer menu' : 'Click to hide from customer menu')}">
+        <i class="fa-solid fa-${pillIcon}"></i>
+        ${pillText}
+    </button>
+    ${stockHtml}
+</div>
         <div class="item-actions">
             <button type="button" class="item-reorder-btn" title="Move up" data-action="up" ${i === 0 ? 'disabled' : ''}><i class="fa-solid fa-arrow-up"></i></button>
             <button type="button" class="item-reorder-btn" title="Move down" data-action="down" ${i === section.items.length - 1 ? 'disabled' : ''}><i class="fa-solid fa-arrow-down"></i></button>
@@ -437,6 +441,11 @@ async function toggleItemAvailability(id) {
     const s = state.sections.find(x => x.id === state.activeSectionId);
     const it = s.items.find(x => x.id === id);
     if (!it) return;
+
+    // Sold out (is_available=1, stock=0) cannot be toggled — must use Edit to change stock
+    const isSoldOut = it.stock_qty !== null && it.stock_qty !== undefined && it.stock_qty === 0;
+    if (it.is_available && isSoldOut) return;
+
     try {
         await apiPost('/menu/items_update.php', {
             id: it.id,
