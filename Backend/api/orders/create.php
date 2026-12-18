@@ -50,6 +50,40 @@ if ($type === 'dine-in') {
     $tableId = null;
 }
 
+/*
+ * Dine-in gating: requires an accepted ("upcoming") reservation
+ * for this customer at this restaurant today.
+ */
+if ($type === 'dine-in') {
+    if (!$userId) {
+        http_response_code(401);
+        echo json_encode(['success' => false, 'error' => 'Please sign in to place a dine-in order.']);
+        exit;
+    }
+
+    $today = date('Y-m-d');
+    $resChk = $pdo->prepare(
+        "SELECT id, ref_code
+           FROM reservations
+          WHERE user_id = ?
+            AND restaurant_id = ?
+            AND date = ?
+            AND status = 'upcoming'
+          LIMIT 1"
+    );
+    $resChk->execute([$userId, $restaurantId, $today]);
+    $reservation = $resChk->fetch();
+
+    if (!$reservation) {
+        http_response_code(403);
+        echo json_encode([
+            'success' => false,
+            'error'   => 'You need an accepted reservation at this restaurant for today to place a dine-in order. Please make a reservation first.',
+        ]);
+        exit;
+    }
+}
+
 $menuSql = 'SELECT mi.id, mi.name, mi.price, mi.stock_qty
               FROM menu_items mi
               JOIN menu_sections ms ON ms.id = mi.section_id
