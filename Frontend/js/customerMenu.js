@@ -1,14 +1,7 @@
-/* Savouré — Restaurant Menu + In-Page Cart (Database-backed orders)
- * Compatible with the current menu.php:
- *  - Order type toggle (Dine-In / Pre-Order) via setOrderType()
- *  - placeOrder() submits the order
- *  - Optional loyalty points box (hidden by default)
- *  - Payment method select (sent in POST, currently stored nowhere)
- */
+let orderType = 'dine-in';
+let usePoints = false;
+let loyaltyInfo = { points: 0, credit_egp: 0, points_per_egp: 1, points_per_credit_egp: 100 };
 
-let currentOrderType = 'dine-in';   // matches default .active on the Dine-In button in menu.php
-
-/* ---------- Per-customer storage keys ---------- */
 function currentCustomer() {
     return window.SAVOURE_CUSTOMER || 'guest';
 }
@@ -16,12 +9,12 @@ function cartKey() {
     return 'savoure_cart::' + currentCustomer();
 }
 
-/* ---------- Cart storage ---------- */
 function getCart() {
     try {
         const raw = localStorage.getItem(cartKey());
         if (raw) return JSON.parse(raw);
 
+        // Legacy migration: old unscoped cart belonged to 'sarah'
         if (currentCustomer() === 'sarah') {
             const legacy = localStorage.getItem('savoure_cart');
             if (legacy) {
@@ -38,9 +31,11 @@ function getCart() {
 function saveCart(cart) {
     localStorage.setItem(cartKey(), JSON.stringify(cart));
 }
+
 function notifyCartChanged() {
     window.dispatchEvent(new Event('cart-updated'));
 }
+
 function getRestaurantCart() {
     const cart       = getCart();
     const restaurant = window.SAVOURE_RESTAURANT;
@@ -51,47 +46,13 @@ function getRestaurantCart() {
     return out;
 }
 
-/* ---------- Order type toggle (called from menu.php buttons) ---------- */
-function setOrderType(type) {
-    if (!['dine-in', 'pickup'].includes(type)) return;
-    currentOrderType = type;
-
-    document.querySelectorAll('.order-type-btn').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.type === type);
-    });
-
-    const pickupFields = document.getElementById('pickup-fields');
-    const placeBtn     = document.getElementById('place-order-btn');
-    const note         = document.getElementById('cart-note');
-
-    if (pickupFields) pickupFields.style.display = (type === 'pickup') ? 'block' : 'none';
-    if (placeBtn) {
-        placeBtn.innerHTML = type === 'dine-in'
-            ? '<i class="fa-solid fa-check"></i> Place Dine-In Order'
-            : '<i class="fa-solid fa-check"></i> Save Pre-Order';
-    }
-    if (note) {
-        note.textContent = type === 'dine-in'
-            ? 'Your order will be sent straight to the kitchen.'
-            : 'Your order will be prepared and waiting for you.';
-    }
-}
-
-/* ---------- Loyalty points (no-op for now — box is hidden in HTML) ---------- */
-function toggleUsePoints(checked) {
-    // If you wire loyalty later, apply the credit here.
-    // For now, leaving the box hidden means this never runs, but defining it
-    // avoids "toggleUsePoints is not defined" errors if someone unhides the box.
-    console.log('[customerMenu] toggleUsePoints:', checked);
-}
-
-/* ---------- Menu rendering (API-driven) ---------- */
 async function renderMenu() {
     const container = document.getElementById('menu-container');
     if (!container) return;
 
     const params         = new URLSearchParams(window.location.search);
     const restaurantName = params.get('restaurant') || window.SAVOURE_RESTAURANT || '';
+
     if (!restaurantName) {
         container.innerHTML = `<p style="color:var(--beige);font-style:italic;">No restaurant specified.</p>`;
         return;
@@ -103,6 +64,7 @@ async function renderMenu() {
         const res = await fetch(
             `/Software-project/Backend/api/menu/get.php?restaurant_name=${encodeURIComponent(restaurantName)}`
         );
+
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
 
@@ -145,24 +107,27 @@ async function renderMenu() {
         if (!html) {
             html = `<p style="color:var(--beige);font-style:italic;">Menu coming soon for this restaurant.</p>`;
         }
+
         container.innerHTML = html;
+
     } catch (err) {
         console.error('Failed to load menu:', err);
         container.innerHTML = `<p style="color:var(--beige);font-style:italic;">Could not load the menu. Please try again.</p>`;
     }
 }
 
-/* ---------- Add / remove / change qty ---------- */
 function addToCart(itemId, itemName, price) {
     const restaurant = window.SAVOURE_RESTAURANT;
     const cart = getCart();
     const key  = `${restaurant}::${itemId}`;
+
     if (!cart[key]) {
         cart[key] = { restaurant, itemId, name: itemName, price: Number(price), qty: 0 };
     }
     cart[key].qty += 1;
     saveCart(cart);
     notifyCartChanged();
+
     renderCart();
     showMenuToast(`Added: ${itemName}`);
 }
@@ -196,25 +161,96 @@ function clearRestaurantCart() {
     renderCart();
 }
 
-/* ---------- Cart rendering ---------- */
+async function loadLoyaltyBalance() {
+    try {
+        const res = await fetch('/Software-project/Backend/api/loyalty/balance.php', { credentials: 'same-origin' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.success) {
+            loyaltyInfo = data;
+            renderCart();
+        }
+    } catch (e) {}
+}
+
+function setOrderType(type) {
+    orderType = type === 'pickup' ? 'pickup' : 'dine-in';
+    document.querySelectorAll('.order-type-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.type === orderType);
+    });
+    const pickupFields = document.getElementById('pickup-fields');
+    const placeBtn     = document.getElementById('place-order-btn');
+    const cartNote     = document.getElementById('cart-note');
+    if (pickupFields) pickupFields.style.display = orderType === 'pickup' ? 'block' : 'none';
+    if (placeBtn) placeBtn.innerHTML = orderType === 'dine-in'
+        ? '<i class="fa-solid fa-check"></i> Place Dine-In Order'
+        : '<i class="fa-solid fa-check"></i> Save Pre-Order';
+    if (cartNote) cartNote.textContent = orderType === 'dine-in'
+        ? 'Your order will be sent straight to the kitchen.'
+        : 'Your order will be prepared and waiting for you.';
+}
+
+function toggleUsePoints(checked) {
+    usePoints = !!checked;
+    renderCart();
+}
+
 function renderCart() {
     const restaurantCart = getRestaurantCart();
     const lines          = Object.entries(restaurantCart);
 
-    const bodyEl    = document.getElementById('cart-body');
-    const countEl   = document.getElementById('cart-count');
-    const fabCountEl = document.getElementById('cart-fab-count');
-    const totalEl   = document.getElementById('cart-total');
-    const placeBtn  = document.getElementById('place-order-btn');
+    const bodyEl       = document.getElementById('cart-body');
+    const countEl      = document.getElementById('cart-count');
+    const fabCountEl   = document.getElementById('cart-fab-count');
+    const totalEl      = document.getElementById('cart-total');
+    const placeBtn     = document.getElementById('place-order-btn');
+    const loyaltyBox   = document.getElementById('loyalty-box');
+    const usePointsEl  = document.getElementById('use-points');
+    const loyaltyLbl   = document.getElementById('loyalty-label');
+    const loyaltySub   = document.getElementById('loyalty-sub');
+    const subRow       = document.getElementById('cart-subtotal-row');
+    const subEl        = document.getElementById('cart-subtotal');
+    const creditRow    = document.getElementById('cart-credit-row');
+    const creditEl     = document.getElementById('cart-credit');
+    const earnNote     = document.getElementById('earn-note');
 
-    let totalQty   = 0;
-    let totalPrice = 0;
-    lines.forEach(([k, v]) => { totalQty += v.qty; totalPrice += v.price * v.qty; });
+    let totalQty = 0;
+    let subtotal = 0;
+    lines.forEach(([k, v]) => { totalQty += v.qty; subtotal += v.price * v.qty; });
+
+    const maxCredit = Math.min(Number(loyaltyInfo.credit_egp || 0), Math.floor(subtotal));
+    const canRedeem = maxCredit > 0 && totalQty > 0;
+    if (!canRedeem && usePoints) {
+        usePoints = false;
+        if (usePointsEl) usePointsEl.checked = false;
+    }
+
+    if (loyaltyBox) {
+        loyaltyBox.style.display = loyaltyInfo.points > 0 ? 'block' : 'none';
+        if (loyaltyLbl) loyaltyLbl.textContent = `Use my points (${Number(loyaltyInfo.points).toLocaleString()} pts = ${Number(loyaltyInfo.credit_egp).toLocaleString()} EGP)`;
+        if (loyaltySub) loyaltySub.textContent = `${loyaltyInfo.points_per_credit_egp} pts = 1 EGP credit`;
+        if (usePointsEl) usePointsEl.disabled = !canRedeem;
+    }
+
+    const discount   = usePoints && canRedeem ? maxCredit : 0;
+    const finalTotal = Math.max(0, subtotal - discount);
+
+    if (subRow && subEl) {
+        subRow.style.display = discount > 0 ? 'flex' : 'none';
+        subEl.textContent    = subtotal.toLocaleString() + ' EGP';
+    }
+    if (creditRow && creditEl) {
+        creditRow.style.display = discount > 0 ? 'flex' : 'none';
+        creditEl.textContent    = '− ' + discount.toLocaleString() + ' EGP';
+    }
 
     if (countEl)    countEl.textContent    = totalQty;
     if (fabCountEl) fabCountEl.textContent = totalQty;
-    if (totalEl)    totalEl.textContent    = totalPrice.toLocaleString() + ' EGP';
+    if (totalEl)    totalEl.textContent    = finalTotal.toLocaleString() + ' EGP';
     if (placeBtn)   placeBtn.disabled      = totalQty === 0;
+    if (earnNote)   earnNote.textContent   = finalTotal > 0
+        ? `Earn ${Math.floor(finalTotal * Number(loyaltyInfo.points_per_egp || 1)).toLocaleString()} pts when served`
+        : '';
 
     if (!bodyEl) return;
 
@@ -249,10 +285,10 @@ function renderCart() {
     });
 }
 
-/* ---------- Submit the order (called from menu.php button) ---------- */
 async function placeOrder() {
     const restaurantCart = getRestaurantCart();
     const lines          = Object.entries(restaurantCart);
+
     if (lines.length === 0) return;
 
     let total = 0;
@@ -261,10 +297,10 @@ async function placeOrder() {
         return { menu_item_id: v.itemId, name: v.name, qty: v.qty, price: v.price };
     });
 
-    const pickupTimeEl = document.getElementById('pickup-time');
-    const pickupTime   = pickupTimeEl ? pickupTimeEl.value : '';
-    const paymentEl    = document.getElementById('payment-method');
-    const payment      = paymentEl ? paymentEl.value : null;
+    const pickupEl   = document.getElementById('pickup-time');
+    const pickupTime = pickupEl ? pickupEl.value : '';
+    const payEl      = document.getElementById('payment-method');
+    const payMethod  = payEl ? payEl.value : 'cash';
 
     try {
         const res = await fetch('/Software-project/Backend/api/orders/create.php', {
@@ -273,22 +309,33 @@ async function placeOrder() {
             credentials: 'same-origin',
             body: JSON.stringify({
                 restaurant_name: window.SAVOURE_RESTAURANT,
-                type: currentOrderType,
+                type: orderType,
+                pickup_time: orderType === 'pickup' ? pickupTime : null,
+                use_points: usePoints,
+                payment_method: payMethod,
                 items: items,
-                total: total,
-                pickup_time: currentOrderType === 'pickup' ? pickupTime : null,
-                payment_method: payment
+                total: total
             })
         });
         const data = await res.json();
-
         if (!res.ok || !data.success) {
-    showMenuToast(data.error || 'Could not place order.', 'error');
-    return;
-}
+            showMenuToast(data.error || 'Could not place order.', 'error');
+            return;
+        }
+
+        usePoints = false;
+        const usePointsEl = document.getElementById('use-points');
+        if (usePointsEl) usePointsEl.checked = false;
 
         clearRestaurantCart();
-        showConfirmation({ id: '#' + data.order_id, pickupTime, type: data.type || currentOrderType }, total);
+        loadLoyaltyBalance();
+        showConfirmation({
+            id: '#' + data.order_id,
+            type: orderType,
+            detail: orderType === 'dine-in' ? 'Dine-In' : 'Pickup at ' + pickupTime,
+            discount: Number(data.discount || 0),
+            payMethod
+        }, Number(data.total ?? total));
     } catch (e) {
         showMenuToast('Network error placing order.', 'error');
     }
@@ -298,24 +345,24 @@ function showConfirmation(order, total) {
     const body = document.getElementById('cart-body');
     const foot = document.getElementById('cart-foot');
 
-    const headerText = order.type === 'dine-in' ? 'Dine-In Order Saved' : 'Pre-Order Saved';
-    const detailLine = order.type === 'dine-in'
-        ? `<div style="font-size:.78rem;color:var(--charcoal);opacity:.7;margin-bottom:16px;">Order placed for your table</div>`
-        : `<div style="font-size:.78rem;color:var(--charcoal);opacity:.7;margin-bottom:16px;">Pickup at ${order.pickupTime}</div>`;
-
     if (body) {
         body.innerHTML = `
             <div style="text-align:center;padding:28px 12px;">
                 <div style="font-size:2.6rem;color:#2D7A5F;margin-bottom:12px;">
                     <i class="fa-solid fa-circle-check"></i>
                 </div>
-                <div style="font-family:var(--serif);font-size:1.3rem;font-weight:700;color:var(--navy);margin-bottom:6px;">${headerText}</div>
+                <div style="font-family:var(--serif);font-size:1.3rem;font-weight:700;color:var(--navy);margin-bottom:6px;">
+                    ${order.type === 'dine-in' ? 'Order Sent to Kitchen' : 'Pre-Order Saved'}
+                </div>
                 <div style="font-size:.78rem;color:var(--charcoal);opacity:.7;margin-bottom:4px;">
                     Order <strong>${order.id}</strong>
                 </div>
-                ${detailLine}
+                <div style="font-size:.78rem;color:var(--charcoal);opacity:.7;margin-bottom:10px;">
+                    ${order.detail}
+                </div>
+                ${order.discount > 0 ? `<div style="font-size:.76rem;color:#2D7A5F;font-weight:700;margin-bottom:8px;">Loyalty credit: −${order.discount.toLocaleString()} EGP</div>` : ''}
                 <div style="font-family:var(--serif);font-size:1.1rem;font-weight:700;color:var(--gold-dk);">
-                    ${total.toLocaleString()} EGP
+                    ${total.toLocaleString()} EGP (${order.payMethod === 'card' ? 'Card' : 'Cash'})
                 </div>
             </div>`;
     }
@@ -327,7 +374,6 @@ function showConfirmation(order, total) {
     }, 5000);
 }
 
-/* ---------- Mobile cart drawer ---------- */
 function openMobileCart() {
     const panel = document.getElementById('cart-panel');
     if (panel) panel.classList.add('mobile-open');
@@ -337,7 +383,6 @@ function closeMobileCart() {
     if (panel) panel.classList.remove('mobile-open');
 }
 
-/* ---------- Toast ---------- */
 function showMenuToast(msg, type = 'success') {
     let zone = document.querySelector('.toast-zone');
     if (!zone) {
@@ -349,17 +394,11 @@ function showMenuToast(msg, type = 'success') {
     t.className  = 'toast ' + type;
     t.textContent = msg;
     zone.appendChild(t);
-    const dur = type === 'error' ? 5000 : 3200;   // ← longer for errors
-    setTimeout(() => { t.classList.add('fade-out'); setTimeout(() => t.remove(), 300); }, dur);
+    setTimeout(() => { t.classList.add('fade-out'); setTimeout(() => t.remove(), 300); }, 2600);
 }
 
-/* ---------- Init ---------- */
 document.addEventListener('DOMContentLoaded', () => {
-    // Initialize UI based on the default order type marked active in HTML
-    const activeBtn = document.querySelector('.order-type-btn.active');
-    if (activeBtn) currentOrderType = activeBtn.dataset.type || 'dine-in';
-    setOrderType(currentOrderType);
-
     renderMenu();
     renderCart();
+    loadLoyaltyBalance();
 });
