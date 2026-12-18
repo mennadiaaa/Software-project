@@ -65,8 +65,21 @@ foreach ($sections as $section) {
     ];
 }
 
+$stmtT = $pdo->prepare(
+    'SELECT id, table_number, seats FROM tables WHERE restaurant_id = ? ORDER BY table_number ASC'
+);
+$stmtT->execute([$restaurant['id']]);
+$tables = array_map(function($t) {
+    return [
+        'id'           => (int)$t['id'],
+        'table_number' => (int)$t['table_number'],
+        'seats'        => (int)$t['seats'],
+    ];
+}, $stmtT->fetchAll());
+
 echo json_encode([
     'restaurant_name' => $restaurant['name'],
     'cuisine'         => $restaurant['cuisine'],
     'sections'        => $result,
+    'tables'          => $tables,
 ]);

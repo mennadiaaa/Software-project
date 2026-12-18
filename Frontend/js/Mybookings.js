@@ -160,6 +160,7 @@
         '<ul class="bk-facts">' + facts + '</ul>' +
         statusNote +
         (b.notes ? '<p class="bk-notes">' + esc(b.notes) + '</p>' : '') +
+        (b.request_reply ? '<p class="bk-reply"><i class="fa-solid fa-reply"></i> <strong>Restaurant reply:</strong> ' + esc(b.request_reply) + '</p>' : '') +
       '</div>' +
       '<div class="bk-side">' +
         '<div><span class="bk-ref-label">Reference</span><span class="bk-ref">' + esc(b.ref_code) + '</span></div>' +

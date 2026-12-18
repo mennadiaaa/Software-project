@@ -1,10 +1,7 @@
-/* Savouré — Restaurant Menu + In-Page Cart (Database-backed orders)
- * - Menu data sourced from Backend API.
- * - Cart is namespaced per customer: savoure_cart::<customerId>
- * - Availability is enforced server-side (is_available = 1 AND stock_qty > 0).
- */
+let orderType = 'dine-in';
+let usePoints = false;
+let loyaltyInfo = { points: 0, credit_egp: 0, points_per_egp: 1, points_per_credit_egp: 100 };
 
-/* ---------- Per-customer storage keys ---------- */
 function currentCustomer() {
     return window.SAVOURE_CUSTOMER || 'guest';
 }
@@ -12,7 +9,6 @@ function cartKey() {
     return 'savoure_cart::' + currentCustomer();
 }
 
-/* ---------- Cart storage ---------- */
 function getCart() {
     try {
         const raw = localStorage.getItem(cartKey());
@@ -50,7 +46,6 @@ function getRestaurantCart() {
     return out;
 }
 
-/* ---------- Menu rendering (API-driven) ---------- */
 async function renderMenu() {
     const container = document.getElementById('menu-container');
     if (!container) return;
@@ -121,7 +116,6 @@ async function renderMenu() {
     }
 }
 
-/* ---------- Add / remove / change qty ---------- */
 function addToCart(itemId, itemName, price) {
     const restaurant = window.SAVOURE_RESTAURANT;
     const cart = getCart();
@@ -167,25 +161,96 @@ function clearRestaurantCart() {
     renderCart();
 }
 
-/* ---------- Cart rendering ---------- */
+async function loadLoyaltyBalance() {
+    try {
+        const res = await fetch('/Software-project/Backend/api/loyalty/balance.php', { credentials: 'same-origin' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.success) {
+            loyaltyInfo = data;
+            renderCart();
+        }
+    } catch (e) {}
+}
+
+function setOrderType(type) {
+    orderType = type === 'pickup' ? 'pickup' : 'dine-in';
+    document.querySelectorAll('.order-type-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.type === orderType);
+    });
+    const pickupFields = document.getElementById('pickup-fields');
+    const placeBtn     = document.getElementById('place-order-btn');
+    const cartNote     = document.getElementById('cart-note');
+    if (pickupFields) pickupFields.style.display = orderType === 'pickup' ? 'block' : 'none';
+    if (placeBtn) placeBtn.innerHTML = orderType === 'dine-in'
+        ? '<i class="fa-solid fa-check"></i> Place Dine-In Order'
+        : '<i class="fa-solid fa-check"></i> Save Pre-Order';
+    if (cartNote) cartNote.textContent = orderType === 'dine-in'
+        ? 'Your order will be sent straight to the kitchen.'
+        : 'Your order will be prepared and waiting for you.';
+}
+
+function toggleUsePoints(checked) {
+    usePoints = !!checked;
+    renderCart();
+}
+
 function renderCart() {
     const restaurantCart = getRestaurantCart();
     const lines          = Object.entries(restaurantCart);
 
-    const bodyEl    = document.getElementById('cart-body');
-    const countEl   = document.getElementById('cart-count');
-    const fabCountEl = document.getElementById('cart-fab-count');
-    const totalEl   = document.getElementById('cart-total');
-    const placeBtn  = document.getElementById('place-order-btn');
+    const bodyEl       = document.getElementById('cart-body');
+    const countEl      = document.getElementById('cart-count');
+    const fabCountEl   = document.getElementById('cart-fab-count');
+    const totalEl      = document.getElementById('cart-total');
+    const placeBtn     = document.getElementById('place-order-btn');
+    const loyaltyBox   = document.getElementById('loyalty-box');
+    const usePointsEl  = document.getElementById('use-points');
+    const loyaltyLbl   = document.getElementById('loyalty-label');
+    const loyaltySub   = document.getElementById('loyalty-sub');
+    const subRow       = document.getElementById('cart-subtotal-row');
+    const subEl        = document.getElementById('cart-subtotal');
+    const creditRow    = document.getElementById('cart-credit-row');
+    const creditEl     = document.getElementById('cart-credit');
+    const earnNote     = document.getElementById('earn-note');
 
-    let totalQty   = 0;
-    let totalPrice = 0;
-    lines.forEach(([k, v]) => { totalQty += v.qty; totalPrice += v.price * v.qty; });
+    let totalQty = 0;
+    let subtotal = 0;
+    lines.forEach(([k, v]) => { totalQty += v.qty; subtotal += v.price * v.qty; });
+
+    const maxCredit = Math.min(Number(loyaltyInfo.credit_egp || 0), Math.floor(subtotal));
+    const canRedeem = maxCredit > 0 && totalQty > 0;
+    if (!canRedeem && usePoints) {
+        usePoints = false;
+        if (usePointsEl) usePointsEl.checked = false;
+    }
+
+    if (loyaltyBox) {
+        loyaltyBox.style.display = loyaltyInfo.points > 0 ? 'block' : 'none';
+        if (loyaltyLbl) loyaltyLbl.textContent = `Use my points (${Number(loyaltyInfo.points).toLocaleString()} pts = ${Number(loyaltyInfo.credit_egp).toLocaleString()} EGP)`;
+        if (loyaltySub) loyaltySub.textContent = `${loyaltyInfo.points_per_credit_egp} pts = 1 EGP credit`;
+        if (usePointsEl) usePointsEl.disabled = !canRedeem;
+    }
+
+    const discount   = usePoints && canRedeem ? maxCredit : 0;
+    const finalTotal = Math.max(0, subtotal - discount);
+
+    if (subRow && subEl) {
+        subRow.style.display = discount > 0 ? 'flex' : 'none';
+        subEl.textContent    = subtotal.toLocaleString() + ' EGP';
+    }
+    if (creditRow && creditEl) {
+        creditRow.style.display = discount > 0 ? 'flex' : 'none';
+        creditEl.textContent    = '− ' + discount.toLocaleString() + ' EGP';
+    }
 
     if (countEl)    countEl.textContent    = totalQty;
     if (fabCountEl) fabCountEl.textContent = totalQty;
-    if (totalEl)    totalEl.textContent    = totalPrice.toLocaleString() + ' EGP';
+    if (totalEl)    totalEl.textContent    = finalTotal.toLocaleString() + ' EGP';
     if (placeBtn)   placeBtn.disabled      = totalQty === 0;
+    if (earnNote)   earnNote.textContent   = finalTotal > 0
+        ? `Earn ${Math.floor(finalTotal * Number(loyaltyInfo.points_per_egp || 1)).toLocaleString()} pts when served`
+        : '';
 
     if (!bodyEl) return;
 
@@ -220,8 +285,7 @@ function renderCart() {
     });
 }
 
-/* ---------- Place pre-order (pickup only) ---------- */
-async function placePreOrder() {
+async function placeOrder() {
     const restaurantCart = getRestaurantCart();
     const lines          = Object.entries(restaurantCart);
 
@@ -233,8 +297,10 @@ async function placePreOrder() {
         return { menu_item_id: v.itemId, name: v.name, qty: v.qty, price: v.price };
     });
 
-    const pickupTimeEl = document.getElementById('pickup-time');
-    const pickupTime   = pickupTimeEl ? pickupTimeEl.value : '';
+    const pickupEl   = document.getElementById('pickup-time');
+    const pickupTime = pickupEl ? pickupEl.value : '';
+    const payEl      = document.getElementById('payment-method');
+    const payMethod  = payEl ? payEl.value : 'cash';
 
     try {
         const res = await fetch('/Software-project/Backend/api/orders/create.php', {
@@ -243,22 +309,35 @@ async function placePreOrder() {
             credentials: 'same-origin',
             body: JSON.stringify({
                 restaurant_name: window.SAVOURE_RESTAURANT,
-                type: 'pickup',
+                type: orderType,
+                pickup_time: orderType === 'pickup' ? pickupTime : null,
+                use_points: usePoints,
+                payment_method: payMethod,
                 items: items,
-                total: total,
-                pickup_time: pickupTime
+                total: total
             })
         });
         const data = await res.json();
         if (!res.ok || !data.success) {
-            showMenuToast(data.error || 'Could not place pre-order.', 'error');
+            showMenuToast(data.error || 'Could not place order.', 'error');
             return;
         }
 
+        usePoints = false;
+        const usePointsEl = document.getElementById('use-points');
+        if (usePointsEl) usePointsEl.checked = false;
+
         clearRestaurantCart();
-        showConfirmation({ id: '#' + data.order_id, pickupTime }, total);
+        loadLoyaltyBalance();
+        showConfirmation({
+            id: '#' + data.order_id,
+            type: orderType,
+            detail: orderType === 'dine-in' ? 'Dine-In' : 'Pickup at ' + pickupTime,
+            discount: Number(data.discount || 0),
+            payMethod
+        }, Number(data.total ?? total));
     } catch (e) {
-        showMenuToast('Network error placing pre-order.', 'error');
+        showMenuToast('Network error placing order.', 'error');
     }
 }
 
@@ -272,15 +351,18 @@ function showConfirmation(order, total) {
                 <div style="font-size:2.6rem;color:#2D7A5F;margin-bottom:12px;">
                     <i class="fa-solid fa-circle-check"></i>
                 </div>
-                <div style="font-family:var(--serif);font-size:1.3rem;font-weight:700;color:var(--navy);margin-bottom:6px;">Pre-Order Saved</div>
+                <div style="font-family:var(--serif);font-size:1.3rem;font-weight:700;color:var(--navy);margin-bottom:6px;">
+                    ${order.type === 'dine-in' ? 'Order Sent to Kitchen' : 'Pre-Order Saved'}
+                </div>
                 <div style="font-size:.78rem;color:var(--charcoal);opacity:.7;margin-bottom:4px;">
                     Order <strong>${order.id}</strong>
                 </div>
-                <div style="font-size:.78rem;color:var(--charcoal);opacity:.7;margin-bottom:16px;">
-                    Pickup at ${order.pickupTime}
+                <div style="font-size:.78rem;color:var(--charcoal);opacity:.7;margin-bottom:10px;">
+                    ${order.detail}
                 </div>
+                ${order.discount > 0 ? `<div style="font-size:.76rem;color:#2D7A5F;font-weight:700;margin-bottom:8px;">Loyalty credit: −${order.discount.toLocaleString()} EGP</div>` : ''}
                 <div style="font-family:var(--serif);font-size:1.1rem;font-weight:700;color:var(--gold-dk);">
-                    ${total.toLocaleString()} EGP
+                    ${total.toLocaleString()} EGP (${order.payMethod === 'card' ? 'Card' : 'Cash'})
                 </div>
             </div>`;
     }
@@ -292,7 +374,6 @@ function showConfirmation(order, total) {
     }, 5000);
 }
 
-/* ---------- Mobile cart drawer ---------- */
 function openMobileCart() {
     const panel = document.getElementById('cart-panel');
     if (panel) panel.classList.add('mobile-open');
@@ -302,7 +383,6 @@ function closeMobileCart() {
     if (panel) panel.classList.remove('mobile-open');
 }
 
-/* ---------- Toast ---------- */
 function showMenuToast(msg, type = 'success') {
     let zone = document.querySelector('.toast-zone');
     if (!zone) {
@@ -317,8 +397,8 @@ function showMenuToast(msg, type = 'success') {
     setTimeout(() => { t.classList.add('fade-out'); setTimeout(() => t.remove(), 300); }, 2600);
 }
 
-/* ---------- Init ---------- */
 document.addEventListener('DOMContentLoaded', () => {
     renderMenu();
     renderCart();
+    loadLoyaltyBalance();
 });

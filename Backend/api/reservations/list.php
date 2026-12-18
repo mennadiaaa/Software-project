@@ -19,9 +19,11 @@ $pdo = getDB();
 $stmt = $pdo->prepare("
     SELECT rv.id, rv.ref_code, rv.date, rv.start_hour, rv.end_hour,
            rv.guests, rv.seating, rv.notes, rv.status, rv.created_at,
-           r.name AS restaurant, r.image_url
+           r.name AS restaurant, r.image_url,
+           q.status AS request_status, q.reply AS request_reply, q.answered_at AS request_answered_at
     FROM reservations rv
     JOIN restaurants r ON r.id = rv.restaurant_id
+    LEFT JOIN requests q ON q.reservation_id = rv.id
     WHERE rv.user_id = ?
     ORDER BY rv.date DESC, rv.start_hour DESC
 ");

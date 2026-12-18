@@ -48,6 +48,11 @@ $customer_param = '?customer=' . urlencode($customer_id);
             My Bookings
         </a>
 
+        <a href="orders.php<?= $customer_param ?>" class="nav-link <?= $page === 'orders.php' ? 'active' : '' ?>">
+            <span class="icon"><i class="fa-solid fa-receipt"></i></span>
+            My Orders
+        </a>
+
         <a href="Reservation.php<?= $customer_param ?>" class="nav-link <?= $page === 'Reservation.php' ? 'active' : '' ?>">
             <span class="icon"><i class="fa-solid fa-calendar-plus"></i></span>
             Make a Reservation

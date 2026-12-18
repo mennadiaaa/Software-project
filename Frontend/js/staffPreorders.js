@@ -18,7 +18,7 @@ const emptyPanel = text => `<div class="empty-panel" style="grid-column:1/-1;"><
 const orderTime = o => String(o.created_at).slice(11, 16);
 const place = o => o.type === 'pickup'
     ? `Pickup ${escapeH(o.pickup_time || '—')} · ${escapeH(o.customer_name || 'Guest')}`
-    : `Table ${escapeH(o.table_number ?? '—')}`;
+    : (o.table_number ? `Table ${escapeH(o.table_number)}` : `Dine-In · ${escapeH(o.customer_name || 'Guest')}`);
 
 const itemRows = o => o.items.map(it => `
     <div class="order-item"><span class="item-qty">${Number(it.qty)}</span><span>${escapeH(it.name)}</span><span class="item-price">${money(it.price * it.qty)}</span></div>`).join('');

@@ -92,23 +92,30 @@ $restaurant_name = $_GET['restaurant'] ?? 'The Revolving Restaurant';
         .cart-total-lbl { font-size: .72rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--beige); }
         .cart-total-val { font-family: var(--serif); font-size: 1.4rem; font-weight: 700; color: var(--navy); }
 
-        .pickup-mode-badge {
-            display: flex; align-items: center; gap: 8px;
-            padding: 10px 12px; margin-bottom: 12px;
-            background: var(--navy); color: var(--ivory);
-            border-radius: 10px; font-size: .7rem; font-weight: 700;
-            letter-spacing: .06em; text-transform: uppercase;
+        .order-type-switch {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+            background: var(--cream); padding: 4px; border-radius: 10px; margin-bottom: 12px;
         }
-        .pickup-mode-badge i { color: var(--gold); font-size: .9rem; }
+        .order-type-btn {
+            border: none; background: transparent; color: var(--navy);
+            padding: 8px 10px; border-radius: 8px; cursor: pointer;
+            font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+            display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+            transition: all var(--t);
+        }
+        .order-type-btn.active { background: var(--navy); color: var(--ivory); }
+        .order-type-btn.active i { color: var(--gold); }
 
         .cart-field { margin-bottom: 10px; }
         .cart-field label { display: block; font-size: .66rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--navy); margin-bottom: 5px; }
-        .cart-field input {
+        .cart-field input,
+        .cart-field select {
             width: 100%; padding: 8px 12px; border: 1.5px solid var(--beige); border-radius: 8px;
             font-family: var(--sans); font-size: .82rem; color: var(--charcoal); outline: none; background: #fff;
             transition: border-color var(--t);
         }
-        .cart-field input:focus { border-color: var(--navy); }
+        .cart-field input:focus,
+        .cart-field select:focus { border-color: var(--navy); }
 
         .cart-place-btn {
             width: 100%; justify-content: center; padding: 13px; margin-top: 6px;
@@ -171,7 +178,7 @@ $restaurant_name = $_GET['restaurant'] ?? 'The Revolving Restaurant';
 
                 <aside class="cart-panel" id="cart-panel">
                     <div class="cart-head">
-                        <div class="cart-head-title"><i class="fa-solid fa-bag-shopping" style="color:var(--gold);margin-right:6px;"></i> Your Pre-Order</div>
+                        <div class="cart-head-title"><i class="fa-solid fa-bag-shopping" style="color:var(--gold);margin-right:6px;"></i> Your Order</div>
                         <span class="cart-head-count" id="cart-count">0</span>
                         <button class="cart-close-mobile" onclick="closeMobileCart()"><i class="fa-solid fa-xmark"></i></button>
                     </div>
@@ -200,21 +207,34 @@ $restaurant_name = $_GET['restaurant'] ?? 'The Revolving Restaurant';
                             <span class="cart-total-val" id="cart-total">0 EGP</span>
                         </div>
 
-                        <div class="pickup-mode-badge">
-                            <i class="fa-solid fa-bag-shopping"></i> Pickup Pre-Order
+                        <div class="order-type-switch" id="order-type-switch">
+                            <button type="button" class="order-type-btn active" data-type="dine-in" onclick="setOrderType('dine-in')">
+                                <i class="fa-solid fa-utensils"></i> Dine-In
+                            </button>
+                            <button type="button" class="order-type-btn" data-type="pickup" onclick="setOrderType('pickup')">
+                                <i class="fa-solid fa-bag-shopping"></i> Pre-Order
+                            </button>
                         </div>
 
-                        <div id="pickup-fields">
+                        <div id="pickup-fields" style="display:none;">
                             <div class="cart-field">
                                 <label for="pickup-time">Pickup Time</label>
                                 <input type="time" id="pickup-time" value="19:00">
                             </div>
                         </div>
 
-                        <button type="button" class="cart-place-btn" id="place-order-btn" onclick="placePreOrder()" disabled>
-                            <i class="fa-solid fa-check"></i> Save Pre-Order
+                        <div class="cart-field" id="payment-field">
+                            <label for="payment-method">Payment Option</label>
+                            <select id="payment-method">
+                                <option value="cash">Pay with Cash</option>
+                                <option value="card">Pay with Card</option>
+                            </select>
+                        </div>
+
+                        <button type="button" class="cart-place-btn" id="place-order-btn" onclick="placeOrder()" disabled>
+                            <i class="fa-solid fa-check"></i> Place Dine-In Order
                         </button>
-                        <div class="cart-note">Your order will be prepared and waiting for you.</div>
+                        <div class="cart-note" id="cart-note">Your order will be sent straight to the kitchen.</div>
                         <div class="cart-note" id="earn-note" style="color:var(--gold-dk);font-weight:600;"></div>
                     </div>
                 </aside>
@@ -232,6 +252,6 @@ $restaurant_name = $_GET['restaurant'] ?? 'The Revolving Restaurant';
     window.SAVOURE_RESTAURANT = <?= json_encode($restaurant_name) ?>;
     window.SAVOURE_CUSTOMER = <?= json_encode($customer_id) ?>;
 </script>
-<script src="../js/customerMenu.js"></script>
+<script src="../js/customerMenu.js?v=2"></script>
 </body>
 </html>

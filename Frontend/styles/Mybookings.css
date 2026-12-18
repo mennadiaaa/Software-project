@@ -1,8 +1,6 @@
-/* Savouré — My Bookings (extends customer.css) */
 
 .bk-list { display: flex; flex-direction: column; gap: 16px; }
 
-/* ---- Booking card ---- */
 .bk-card {
   display: grid;
   grid-template-columns: 96px 1fr auto;
@@ -15,7 +13,6 @@
 }
 .bk-card:hover { box-shadow: 0 6px 22px rgba(31,42,68,.12); }
 
-/* Date block */
 .bk-date {
   background: var(--navy);
   color: var(--ivory);
@@ -33,7 +30,6 @@
 .bk-card.is-cancelled .bk-day { color: var(--navy); }
 .bk-card.is-cancelled .bk-name { text-decoration: line-through; opacity: .6; }
 
-/* Body */
 .bk-main { padding: 18px 22px; min-width: 0; }
 .bk-top  { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
 .bk-name { font-family: var(--serif); font-size: 1.35rem; font-weight: 600; color: var(--navy); line-height: 1.15; }
@@ -50,7 +46,16 @@
   overflow-wrap: anywhere;
 }
 
-/* Side */
+.bk-reply {
+  margin-top: 8px; padding: 9px 13px;
+  background: var(--cream); border-left: 3px solid var(--navy);
+  border-radius: 0 8px 8px 0;
+  color: var(--navy);
+  font-size: .82rem; line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.bk-reply i { color: var(--gold-dk); margin-right: 4px; }
+
 .bk-side {
   padding: 18px 22px;
   border-left: 1px solid var(--cream);
@@ -60,7 +65,6 @@
 .bk-ref       { font-weight: 600; color: var(--navy); font-size: .9rem; letter-spacing: .04em; }
 .bk-actions   { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 
-/* Empty state */
 .bk-empty {
   text-align: center; padding: 56px 24px;
   background: #fff; border: 1.5px dashed var(--beige); border-radius: 14px;
@@ -73,16 +77,13 @@
 .bk-empty h3 { font-family: var(--serif); font-size: 1.35rem; color: var(--navy); margin-bottom: 6px; }
 .bk-empty p  { font-size: .86rem; opacity: .65; margin-bottom: 18px; }
 
-/* Modal text */
 .bk-modal-text { font-size: .9rem; line-height: 1.7; }
 .bk-modal-text strong { color: var(--navy); }
 
-/* Keyboard focus */
 .bk-card .btn:focus-visible,
 .filter-btn:focus-visible,
 .modal-close:focus-visible { outline: 2px solid var(--gold-dk); outline-offset: 2px; }
 
-/* ---- Responsive ---- */
 @media (max-width: 1200px) { .bk-stats { grid-template-columns: repeat(2, 1fr); } }
 
 @media (max-width: 700px) {
